@@ -33,7 +33,7 @@ Keep responses under 150 words unless detailed instructions are needed for safet
  */
 async function generateResponse(conversationHistory, context = {}) {
   try {
-    // Use Gemini 1.5 Flash for fast responses (or gemini-1.5-pro for better quality)
+    // Using Gemini 2.5 Flash for fast responses 
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.5-flash',
       systemInstruction: SYSTEM_PROMPT,

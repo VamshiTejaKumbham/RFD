@@ -97,21 +97,19 @@ exports.createAlert = async (req, res, next) => {
 };
 
 // Acknowledge alert
-// Acknowledge alert
 exports.acknowledgeAlert = async (req, res, next) => {
   try {
     const userId = String(req.user.id);
-    const userRole = req.user.role; // ← add this
+    const userRole = req.user.role;
 
     const alert = await Alert.findById(req.params.id);
     if (!alert) {
       return res.status(404).json({ message: 'Alert not found' });
     }
 
-    const isPrivileged = ['administrator', 'planner'].includes(userRole); // ← add this
+    const isPrivileged = ['administrator', 'planner'].includes(userRole); 
 
-    // Only enforce target check for miners
-    if (!isPrivileged && !alert.targetUserIds.includes(userId)) { // ← update this line
+    if (!isPrivileged && !alert.targetUserIds.includes(userId)) { 
       return res.status(403).json({ message: 'Not authorized to acknowledge this alert' });
     }
 
