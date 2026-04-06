@@ -1,15 +1,8 @@
-import { Navigate } from 'react-router-dom';
-import useAuth from '../../hooks/useAuth';
+const LoadingSpinner = ({ message = 'Loading...' }) => (
+  <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-3">
+    <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
+    <p className="text-sm text-gray-500">{message}</p>
+  </div>
+);
 
-const ProtectedRoute = ({ children, allowedRoles }) => {
-  const { isAuthenticated, role } = useAuth();
-
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
-
-  if (allowedRoles && !allowedRoles.includes(role))
-    return <Navigate to="/unauthorized" replace />;
-
-  return children;
-};
-
-export default ProtectedRoute;
+export default LoadingSpinner;

@@ -27,14 +27,11 @@ import useSocket from './hooks/useSocket';
 import { ROLES } from './constants';
 
 const AppLayout = ({ children }) => (
-  <div className="flex flex-col h-screen bg-gray-100">
+  <div className="min-h-screen bg-slate-100">
     <Navbar />
-    <div className="flex flex-1 overflow-hidden">
-      <Sidebar />
-      <main className="flex-1 overflow-auto">
-        {children}
-      </main>
-    </div>
+    <main className="mx-auto w-[calc(100%-2rem)] max-w-6xl px-6 py-8 pt-28">
+      <div className="w-full max-w-7xl">{children}</div>
+    </main>
   </div>
 );
 

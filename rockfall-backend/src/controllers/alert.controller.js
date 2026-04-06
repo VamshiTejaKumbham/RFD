@@ -5,16 +5,25 @@ const { broadcastAlert } = require('../services/socket.service');
 // Get alerts for current user
 exports.getMyAlerts = async (req, res, next) => {
   try {
+
+    const userId = String(req.user.id);
+
+    console.log('🔍 Fetching alerts for userId:', userId);
+    const totalAlerts = await Alert.countDocuments({});
+    console.log('📦 Total alerts in DB:', totalAlerts);
+
     const alerts = await Alert.find({ 
-      targetUserIds: req.user.id 
+      targetUserIds: userId 
     })
       .populate('affectedZoneIds', 'zoneName')
       .sort({ generatedAt: -1 })
       .limit(50);
 
+    console.log('✅ Alerts found for user:', alerts.length);
+
     // Add acknowledged status for current user
     const enrichedAlerts = alerts.map((alert) => {
-      const ack = alert.acknowledgments.find((a) => a.userId === req.user.id);
+      const ack = alert.acknowledgments.find((a) => a.userId === userId);
       return {
         ...alert.toObject(),
         acknowledged: !!ack,
@@ -88,30 +97,31 @@ exports.createAlert = async (req, res, next) => {
 };
 
 // Acknowledge alert
+// Acknowledge alert
 exports.acknowledgeAlert = async (req, res, next) => {
   try {
+    const userId = String(req.user.id);
+    const userRole = req.user.role; // ← add this
+
     const alert = await Alert.findById(req.params.id);
     if (!alert) {
       return res.status(404).json({ message: 'Alert not found' });
     }
 
-    // Check if user is a target
-    if (!alert.targetUserIds.includes(req.user.id)) {
+    const isPrivileged = ['administrator', 'planner'].includes(userRole); // ← add this
+
+    // Only enforce target check for miners
+    if (!isPrivileged && !alert.targetUserIds.includes(userId)) { // ← update this line
       return res.status(403).json({ message: 'Not authorized to acknowledge this alert' });
     }
 
     // Check if already acknowledged
-    const existing = alert.acknowledgments.find((a) => a.userId === req.user.id);
+    const existing = alert.acknowledgments.find((a) => a.userId === userId);
     if (existing) {
       return res.status(400).json({ message: 'Alert already acknowledged' });
     }
 
-    // Add acknowledgment
-    alert.acknowledgments.push({
-      userId: req.user.id,
-      acknowledgedAt: new Date(),
-    });
-
+    alert.acknowledgments.push({ userId, acknowledgedAt: new Date() });
     await alert.save();
 
     res.json({ message: 'Alert acknowledged' });

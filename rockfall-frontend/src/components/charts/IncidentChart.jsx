@@ -2,20 +2,44 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
+import { useState, useEffect } from 'react';
 
 // Placeholder data — replace with API data in Phase 4
-const mockData = [
-  { month: 'Sep', rockfall: 2, near_miss: 4, false_alarm: 1 },
-  { month: 'Oct', rockfall: 1, near_miss: 3, false_alarm: 2 },
-  { month: 'Nov', rockfall: 3, near_miss: 5, false_alarm: 0 },
-  { month: 'Dec', rockfall: 0, near_miss: 2, false_alarm: 3 },
-  { month: 'Jan', rockfall: 2, near_miss: 1, false_alarm: 1 },
-  { month: 'Feb', rockfall: 1, near_miss: 3, false_alarm: 2 },
-];
+const IncidentChart = () => {
+  const [data, setData]       = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError]     = useState(null);
 
-const IncidentChart = () => (
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const res = await fetch('/api/incidents/stats/monthly', {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem('token')}`,
+          },
+        });
+
+        if (!res.ok) throw new Error('Failed to fetch chart data');
+
+        const json = await res.json();
+        setData(json.data);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStats();
+  }, []);
+
+  if (loading) return <div className="flex items-center justify-center h-full text-sm text-gray-400">Loading chart…</div>;
+  if (error)   return <div className="flex items-center justify-center h-full text-sm text-red-400">Error: {error}</div>;
+
+
+return (
   <ResponsiveContainer width="100%" height="100%">
-    <BarChart data={mockData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
+    <BarChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
       <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
       <XAxis dataKey="month" tick={{ fontSize: 12 }} />
       <YAxis tick={{ fontSize: 12 }} />
@@ -27,5 +51,6 @@ const IncidentChart = () => (
     </BarChart>
   </ResponsiveContainer>
 );
+};
 
 export default IncidentChart;

@@ -1,16 +1,14 @@
 import { Suspense, useRef, useState, useEffect } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, useGLTF, Html, PerspectiveCamera, Environment } from '@react-three/drei';
-import { useSelector } from 'react-redux';
+import { OrbitControls, useGLTF, Html, Environment } from '@react-three/drei';
 import { getRiskColor } from '../../utils/riskHelpers';
 import * as THREE from 'three';
-
+import { useSelector } from 'react-redux';
 // ─── Loading Component ───────────────────────────────────────────────────────
 const Loader = () => (
   <Html center>
     <div className="flex flex-col items-center gap-2">
-      <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent 
-        rounded-full animate-spin" />
+      <div className="h-12 w-12 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
       <p className="text-sm text-gray-500">Loading 3D Model...</p>
     </div>
   </Html>
@@ -20,26 +18,10 @@ const Loader = () => (
 const MineModel = ({ modelPath }) => {
   const { scene } = useGLTF(modelPath);
   const modelRef = useRef();
-
-  // Auto-rotate animation (optional)
-//   useFrame(() => {
-//     if (modelRef.current) {
-//       modelRef.current.rotation.y += 0.001; // Slow rotation
-//     }
-//   });
-
-  return (
-    <primitive 
-      ref={modelRef}
-      object={scene} 
-      scale={2} 
-      position={[0, 0, 0]} 
-    />
-  );
+  return <primitive ref={modelRef} object={scene} scale={2} position={[0, 0, 0]} />;
 };
 
-
-
+// ─── Risk Marker ─────────────────────────────────────────────────────────────
 const RiskMarker = ({ position, zone }) => {
   const [clicked, setClicked] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -61,8 +43,8 @@ const RiskMarker = ({ position, zone }) => {
         onClick={() => setClicked(!clicked)}
       >
         <sphereGeometry args={[clicked ? 1 : hovered ? 0.8 : 0.6, 32, 32]} />
-        <meshStandardMaterial 
-          color={color} 
+        <meshStandardMaterial
+          color={color}
           emissive={color}
           emissiveIntensity={clicked ? 1.5 : hovered ? 1.2 : 0.8}
           transparent
@@ -72,22 +54,23 @@ const RiskMarker = ({ position, zone }) => {
 
       {(hovered || clicked) && (
         <Html distanceFactor={10} position={[0, 1.5, 0]}>
-          <div className={`bg-gray-900 text-white px-4 py-3 rounded-lg shadow-xl 
-            text-xs border border-gray-700 transition-all
-            ${clicked ? 'w-48' : 'whitespace-nowrap'}`}>
-            <p className="font-semibold text-sm">{zone.zoneName}</p>
-            <p className="text-gray-300 capitalize mt-1">Risk: {zone.riskLevel}</p>
-            <p className="text-gray-400">
-              Confidence: {(zone.confidenceScore * 100).toFixed(1)}%
-            </p>
+          <div
+            className={`rounded-lg border border-gray-700 bg-gray-900 px-4 py-3 text-xs text-white shadow-xl transition-all ${clicked ? 'w-48' : 'whitespace-nowrap'}`}
+          >
+            <p className="text-sm font-semibold">{zone.zoneName}</p>
+            <p className="mt-1 capitalize text-gray-300">Risk: {zone.riskLevel}</p>
+            <p className="text-gray-400">Confidence: {(zone.confidenceScore * 100).toFixed(1)}%</p>
             {clicked && (
               <>
-                <hr className="border-gray-700 my-2" />
-                <p className="text-gray-400 text-xs">Type: {zone.zoneType}</p>
-                <button 
-                  onClick={(e) => { e.stopPropagation(); setClicked(false); }}
-                  className="mt-2 text-xs bg-blue-600 hover:bg-blue-700 
-                    px-2 py-1 rounded w-full transition">
+                <hr className="my-2 border-gray-700" />
+                <p className="text-xs text-gray-400">Type: {zone.zoneType}</p>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setClicked(false);
+                  }}
+                  className="mt-2 w-full rounded bg-blue-600 px-2 py-1 text-xs transition hover:bg-blue-700"
+                >
                   Close
                 </button>
               </>
@@ -98,48 +81,178 @@ const RiskMarker = ({ position, zone }) => {
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <ringGeometry args={[0.7, clicked ? 1.5 : 1, 32]} />
-        <meshBasicMaterial 
-          color={color} 
-          transparent 
-          opacity={0.3}
-          side={THREE.DoubleSide}
-        />
+        <meshBasicMaterial color={color} transparent opacity={0.3} side={THREE.DoubleSide} />
       </mesh>
     </group>
   );
 };
 
-const GroundPlane = () => {
-  return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -8, 0]} receiveShadow>
-      <planeGeometry args={[100, 100]} />
-      <meshStandardMaterial 
-        color="#794b29" 
-        roughness={0.9}
-        metalness={0.1}  
-      />
-    </mesh>
-  );
+// ─── Ground Plane ─────────────────────────────────────────────────────────────
+const GroundPlane = () => (
+  <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -8, 0]} receiveShadow>
+    <planeGeometry args={[100, 100]} />
+    <meshStandardMaterial color="#794b29" roughness={0.9} metalness={0.1} />
+  </mesh>
+);
+
+// ─── Custom Hook: Fetch zones + latest risks, merge them ─────────────────────
+const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:5000';
+
+const useZonesWithRisk = (pollingInterval = 30000) => {
+  const [zonesWithRisk, setZonesWithRisk] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Keep a ref to the latest zones so the socket handler can access it
+  const zonesRef = useRef([]);
+
+  useEffect(() => {
+    const token =
+      localStorage.getItem('token') ||
+      localStorage.getItem('accessToken') ||
+      sessionStorage.getItem('token') ||
+      sessionStorage.getItem('accessToken');
+
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    };
+
+    // ── REST fetch (initial load + periodic sync) ──────────────────────────
+    const fetchData = async () => {
+      try {
+        const [zonesRes, risksRes] = await Promise.all([
+          fetch(`${API_BASE}/api/zones`, { headers }),
+          fetch(`${API_BASE}/api/risks/latest`, { headers }),
+        ]);
+
+        if (!zonesRes.ok) throw new Error(`Zones fetch failed: ${zonesRes.status}`);
+        if (!risksRes.ok) throw new Error(`Risks fetch failed: ${risksRes.status}`);
+
+        const zonesRaw = await zonesRes.json();
+        const risksRaw = await risksRes.json();
+
+        const zones = zonesRaw?.zones ?? zonesRaw;
+        const risks = risksRaw?.risks ?? [];
+
+        const riskByZoneId = risks.reduce((acc, risk) => {
+          const id = risk.zoneId?._id ?? risk.zoneId;
+          if (!acc[id]) acc[id] = risk;
+          return acc;
+        }, {});
+
+        const merged = zones.map((zone) => ({
+          ...zone,
+          riskLevel: riskByZoneId[zone._id]?.riskLevel ?? 'low',
+          confidenceScore: riskByZoneId[zone._id]?.confidenceScore ?? 0,
+        }));
+
+        zonesRef.current = merged;
+        setZonesWithRisk(merged);
+        setError(null);
+      } catch (err) {
+        console.error('Error fetching zone/risk data:', err);
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+    const pollId = setInterval(fetchData, pollingInterval);
+
+    // ── WebSocket (instant ML updates) ────────────────────────────────────
+    // Matches what broadcastRiskUpdate() sends:
+    // { _id, zoneName, riskLevel, confidenceScore }
+    const WS_URL = API_BASE.replace(/^http/, 'ws');
+    const socket = new WebSocket(`${WS_URL}?token=${token}`);
+
+    socket.onopen = () => console.log('🔌 WebSocket connected to risk updates');
+
+    socket.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data);
+
+        // Your socket.service.js likely wraps broadcasts with a type field
+        // adjust 'RISK_UPDATE' to match your actual event type/key
+        if (message.type !== 'RISK_UPDATE') return;
+
+        const update = message.data ?? message;
+        console.log('⚡ Live risk update received:', update);
+
+        // Patch just the affected zone — no refetch needed
+        setZonesWithRisk((prev) =>
+          prev.map((zone) =>
+            zone._id === update._id
+              ? {
+                  ...zone,
+                  riskLevel: update.riskLevel,
+                  confidenceScore: update.confidenceScore,
+                }
+              : zone,
+          ),
+        );
+      } catch (err) {
+        console.warn('WebSocket message parse error:', err);
+      }
+    };
+
+    socket.onerror = (err) => console.warn('⚠️ WebSocket error:', err);
+    socket.onclose = () => console.log('🔌 WebSocket disconnected');
+
+    return () => {
+      clearInterval(pollId);
+      socket.close();
+    };
+  }, [pollingInterval]);
+
+  return { zonesWithRisk, loading, error };
 };
 // ─── Main Canvas Component ───────────────────────────────────────────────────
-const Model3DViewer = ({ modelPath = '/models/pitmin.glb' }) => {
-  const zones = useSelector((state) => state.risk.zones);
+const Model3DViewer = ({ modelPath = '/models/pitmin.glb', token }) => {
+  const { zonesWithRisk, loading, error } = useZonesWithRisk(token);
 
- 
+  // Static 3-D positions keyed by zone name fragment.
+  // Extend this map as you add zones to the DB.
   const zonePositions = {
-    'z1': [1, 2, 5],    // Zone A - North Face
-    'z2': [-2, 1, 4],   // Zone B - East Slope
-    'z3': [2, 1, -5],   // Zone C - Transport Route
-    'z4': [-3, 1, -5],  // Zone D - Restricted
+    'Zone A': [1, 2, 5],
+    'Zone B': [-2, 1, 4],
+    'Zone C': [2, 1, -5],
+    'Zone D': [-3, 1, -5],
+  };
+
+  // Resolve a position for a zone by matching its name
+  const resolvePosition = (zoneName = '') => {
+    const key = Object.keys(zonePositions).find((k) =>
+      zoneName.toLowerCase().includes(k.toLowerCase()),
+    );
+    return key ? zonePositions[key] : null;
   };
 
   return (
-    <div className="w-full h-full relative bg-gradient-to-b from-gray-900 to-gray-800">
+    <div className="relative h-full w-full bg-gradient-to-b from-gray-900 to-gray-800">
+      {/* Status badges – outside the Canvas so they're normal DOM elements */}
+      {loading && (
+        <div className="absolute left-4 top-4 z-10 rounded-lg border border-gray-700 bg-gray-900 bg-opacity-90 px-3 py-2 text-xs text-blue-400">
+          ⏳ Loading zone data…
+        </div>
+      )}
+      {error && (
+        <div className="absolute left-4 top-4 z-10 rounded-lg border border-red-700 bg-red-900 bg-opacity-90 px-3 py-2 text-xs text-red-300">
+          ⚠️ {error}
+        </div>
+      )}
+      {!loading && !error && (
+        <div className="absolute left-4 top-4 z-10 rounded-lg border border-gray-700 bg-gray-900 bg-opacity-90 px-3 py-2 text-xs text-green-400">
+          ✅ {zonesWithRisk.length} zone{zonesWithRisk.length !== 1 ? 's' : ''} loaded
+        </div>
+      )}
+
       <Canvas shadows camera={{ position: [20, 15, 20], fov: 50 }}>
-         {/* Lighting */}
+        {/* Lighting */}
         <ambientLight intensity={0.6} />
-        <directionalLight 
-          position={[10, 10, 5]} 
+        <directionalLight
+          position={[10, 10, 5]}
           intensity={1.2}
           castShadow
           shadow-mapSize-width={2048}
@@ -147,52 +260,47 @@ const Model3DViewer = ({ modelPath = '/models/pitmin.glb' }) => {
         />
         <pointLight position={[-10, 10, -10]} intensity={0.5} />
 
-         <color attach="background" args={['#57b7dd']} />
-
-        {/* Environment (adds realistic reflections) */}
+        <color attach="background" args={['#57b7dd']} />
         <Environment preset="sunset" />
+        <GroundPlane />
 
-         <GroundPlane />
-
-        {/* Camera Controls */}
-        <OrbitControls 
-          enablePan={true}
-          enableZoom={true}
-          enableRotate={true}
+        <OrbitControls
+          enablePan
+          enableZoom
+          enableRotate
           minDistance={5}
           maxDistance={25}
-         maxPolarAngle={Math.PI / 3}
+          maxPolarAngle={Math.PI / 3}
         />
 
-        {/* The 3D Model */}
         <Suspense fallback={<Loader />}>
           <MineModel modelPath={modelPath} />
         </Suspense>
 
-        {/* Risk Zone Markers */}
-        {zones.map((zone) => {
-          const position = zonePositions[zone._id];
+        {/* Render a marker for every zone that has a known 3-D position */}
+        {zonesWithRisk.map((zone) => {
+          const position = resolvePosition(zone.zoneName);
           if (!position) return null;
           return <RiskMarker key={zone._id} position={position} zone={zone} />;
         })}
-
-      
-        
       </Canvas>
 
-      {/* 3D Controls Legend */}
-      <div className="absolute bottom-4 right-4 bg-gray-900 bg-opacity-90 text-white 
-        px-4 py-3 rounded-lg text-xs space-y-1 shadow-xl border border-gray-700">
-        <p className="font-semibold text-gray-300 mb-1">🎮 Controls</p>
-        <p><span className="text-blue-400">Left Click + Drag:</span> Rotate</p>
-        <p><span className="text-blue-400">Right Click + Drag:</span> Pan</p>
-        <p><span className="text-blue-400">Scroll:</span> Zoom</p>
+      {/* Controls legend */}
+      <div className="absolute bottom-4 right-4 space-y-1 rounded-lg border border-gray-700 bg-gray-900 bg-opacity-90 px-4 py-3 text-xs text-white shadow-xl">
+        <p className="mb-1 font-semibold text-gray-300">🎮 Controls</p>
+        <p>
+          <span className="text-blue-400">Left Click + Drag:</span> Rotate
+        </p>
+        <p>
+          <span className="text-blue-400">Right Click + Drag:</span> Pan
+        </p>
+        <p>
+          <span className="text-blue-400">Scroll:</span> Zoom
+        </p>
       </div>
     </div>
   );
 };
 
-// Preload the model for faster loading
 useGLTF.preload('/models/pitmin.glb');
-
 export default Model3DViewer;

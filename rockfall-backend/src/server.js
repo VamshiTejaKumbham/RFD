@@ -11,6 +11,8 @@ const { connectSQL, connectMongoDB } = require('./config/database');
 const { connectRedis } = require('./config/redis');
 const { initializeSocket } = require('./services/socket.service');
 const errorHandler = require('./middleware/error.middleware');
+const { startMLPolling } = require('./services/mlModel.service');
+const reportRoutes = require('./routes/report.routes');
 
 // Import routes
 const authRoutes = require('./routes/auth.routes');
@@ -22,10 +24,13 @@ const incidentRoutes = require('./routes/incident.routes');
 const sensorRoutes = require('./routes/sensor.routes');
 const assignmentRoutes = require('./routes/assignment.routes');
 const assistantRoutes = require('./routes/assistant.routes');
+const mlModelRoutes = require('./routes/mlModel.routes');
 
 // Initialize Express
 const app = express();
 const server = http.createServer(app);
+
+app.use('/api/ml-model', mlModelRoutes);
 
 // Initialize Socket.io
 const io = socketIO(server, {
@@ -84,6 +89,7 @@ app.use('/api/incidents', incidentRoutes);
 app.use('/api/sensors', sensorRoutes);
 app.use('/api/work-assignments', assignmentRoutes);
 app.use('/api/assistant', assistantRoutes);
+app.use('/api/reports', reportRoutes);
 
 // 404 handler
 app.use((req, res) => {
@@ -104,6 +110,8 @@ const startServer = async () => {
     
     // Connect to Redis (optional)
     connectRedis();
+
+    startMLPolling();
 
     // Start server
     server.listen(PORT, () => {

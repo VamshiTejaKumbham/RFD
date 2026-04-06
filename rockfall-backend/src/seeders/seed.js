@@ -266,18 +266,30 @@ const seedRiskAssessments = async (zones, sensors) => {
 const seedAlerts = async (zones, risks) => {
   console.log('📝 Seeding alerts...');
 
+  const miners = await User.findAll({ where: { role: 'miner' } });
+  
+  if (miners.length < 2) {
+    console.log('⚠️  Not enough miners found, skipping alert seed');
+    return;
+  }
+
+  const miner1Id = String(miners[0].id); // 👈 store as string
+  const miner2Id = String(miners[1].id); // 👈 store as string
+
+  console.log(`🔗 Linking alerts to miners: ${miner1Id}, ${miner2Id}`);
+
   const alerts = [
     {
       triggeredByAssessmentId: risks[1]._id, // Critical risk in Zone B
       alertLevel: 'critical',
       affectedZoneIds: [zones[1]._id],
-      targetUserIds: [1, 2], // Both miners
+      targetUserIds: [miner1Id, miner2Id], // Both miners
       alertMessage:
         'Critical rockfall risk detected in Zone B - East Slope. Evacuate immediately and contact supervisor.',
       generatedAt: new Date(),
       acknowledgments: [],
       deliveryStatus: {
-        websocket: [1, 2],
+        websocket: [miner1Id, miner2Id],
         email: [],
         failed: [],
       },
@@ -286,13 +298,13 @@ const seedAlerts = async (zones, risks) => {
       triggeredByAssessmentId: risks[0]._id, // High risk in Zone A
       alertLevel: 'danger',
       affectedZoneIds: [zones[0]._id],
-      targetUserIds: [1],
+      targetUserIds: [miner1Id],
       alertMessage:
         'High seismic activity detected near Zone A - North Face. Exercise extreme caution and avoid the area if possible.',
       generatedAt: new Date(Date.now() - 900000), // 15 min ago
       acknowledgments: [],
       deliveryStatus: {
-        websocket: [1],
+        websocket: [miner1Id],
         email: [],
         failed: [],
       },

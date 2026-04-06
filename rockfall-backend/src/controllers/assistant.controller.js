@@ -1,9 +1,14 @@
 const AIConversation = require('../models/mongodb/AIConversation');
+const { generateResponse, getQuickResponse } = require('../services/gemini.service');
 
-// Simple AI assistant (mock responses for now - integrate real AI in Phase 3)
+// AI Assistant chat endpoint
 exports.chat = async (req, res, next) => {
   try {
     const { message } = req.body;
+
+    if (!message || !message.trim()) {
+      return res.status(400).json({ message: 'Message is required' });
+    }
 
     // Find or create conversation
     let conversation = await AIConversation.findOne({
@@ -22,57 +27,86 @@ exports.chat = async (req, res, next) => {
     conversation.messages.push({
       role: 'user',
       content: message,
+      contextData: {
+        role: req.user.role,
+        timestamp: new Date(),
+      },
     });
 
-    // Generate mock response (replace with real AI later)
-    const reply = generateMockResponse(message);
+    // Check for quick response first (faster for common queries)
+    let reply;
+    const quickReply = getQuickResponse(message);
+    
+    if (quickReply) {
+      reply = quickReply;
+    } else {
+      // Generate AI response using Gemini
+      const conversationHistory = conversation.messages.map((msg) => ({
+        role: msg.role,
+        content: msg.content,
+      }));
+
+      // Add context for better responses
+      const context = {
+        userRole: req.user.role,
+        userName: req.user.fullName,
+      };
+
+      reply = await generateResponse(conversationHistory, context);
+    }
 
     // Add assistant message
     conversation.messages.push({
       role: 'assistant',
       content: reply,
+      contextData: {
+        model: quickReply ? 'quick_response' : 'gemini-2.5-flash',
+        timestamp: new Date(),
+      },
     });
+
+    // Keep only last 20 messages to avoid token limits
+    if (conversation.messages.length > 20) {
+      conversation.messages = conversation.messages.slice(-20);
+    }
 
     conversation.lastInteraction = new Date();
     await conversation.save();
 
     res.json({ reply });
   } catch (error) {
-    next(error);
+    console.error('AI Assistant error:', error);
+    
+    // Return a graceful error message
+    res.status(200).json({
+      reply: 'I apologize, but I\'m having trouble processing your request right now. For immediate assistance, please contact your supervisor or safety officer. You can also check the risk map for current zone conditions.',
+    });
   }
 };
-
-// Mock response generator (replace with real AI in Phase 3)
-function generateMockResponse(message) {
-  const lower = message.toLowerCase();
-
-  if (lower.includes('evacuat')) {
-    return 'In case of emergency, proceed to the nearest designated safe zone. Evacuation routes are marked in blue on the site map. Stay calm and follow your team leader\'s instructions.';
-  }
-  
-  if (lower.includes('safety') || lower.includes('procedure')) {
-    return 'Always wear required PPE including helmet, safety boots, and high-visibility vest. Report any hazards immediately to your supervisor. Never enter restricted zones without authorization.';
-  }
-
-  if (lower.includes('risk') || lower.includes('alert')) {
-    return 'Current risk levels are displayed on your dashboard. Red zones indicate high risk - avoid these areas. Yellow zones require caution. Always check the risk map before starting work.';
-  }
-
-  if (lower.includes('equipment')) {
-    return 'Required equipment includes: Hard hat, safety glasses, steel-toe boots, gloves, and high-visibility clothing. Additional equipment may be required based on your work assignment.';
-  }
-
-  return 'I\'m here to help with safety information, procedures, and risk guidance. Ask me about evacuation procedures, safety equipment, or current risk levels.';
-}
 
 // Get conversation history
 exports.getHistory = async (req, res, next) => {
   try {
     const conversations = await AIConversation.find({ userId: req.user.id })
       .sort({ lastInteraction: -1 })
-      .limit(10);
+      .limit(10)
+      .select('messages lastInteraction conversationStatus');
 
     res.json({ conversations });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Clear/End current conversation
+exports.endConversation = async (req, res, next) => {
+  try {
+    await AIConversation.updateMany(
+      { userId: req.user.id, conversationStatus: 'ongoing' },
+      { conversationStatus: 'completed' }
+    );
+
+    res.json({ message: 'Conversation ended' });
   } catch (error) {
     next(error);
   }

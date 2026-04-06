@@ -39,7 +39,7 @@ const connectSQL = async () => {
   try {
     await sequelize.authenticate();
     console.log('MySQL connected successfully');
-     await sequelize.sync({ alter: process.env.NODE_ENV === 'development' });
+     await sequelize.sync();
     console.log('SQL tables synced');
   } catch (error) {
     console.error('MySQL connection error:', error.message);

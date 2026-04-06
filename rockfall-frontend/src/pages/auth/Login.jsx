@@ -38,7 +38,7 @@ const Login = () => {
     <div className="min-h-screen bg-gray-950 flex items-center justify-center">
       <div className="bg-gray-900 p-8 rounded-2xl shadow-2xl w-full max-w-md">
         <h1 className="text-yellow-400 text-2xl font-bold mb-1 text-center">
-          ⛏ RockGuard
+          RFD
         </h1>
         <p className="text-gray-400 text-sm text-center mb-6">
           AI-Powered Rockfall Detection System

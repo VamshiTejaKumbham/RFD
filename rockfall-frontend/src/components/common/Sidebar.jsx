@@ -10,14 +10,14 @@ const minerLinks = [
   { to: '/miner/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/miner/alerts', label: 'Alerts', icon: Bell },
   { to: '/miner/report', label: 'Report Incident', icon: FileText },
-  { to: '/miner/profile', label: 'Profile', icon: Settings },
+  // { to: '/miner/profile', label: 'Profile', icon: Settings },
 ];
 
 const plannerLinks = [
   { to: '/planner/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/planner/assignments', label: 'Assignments', icon: ClipboardList },
   { to: '/planner/reports', label: 'Reports', icon: FileText },
-  { to: '/planner/profile', label: 'Profile', icon: Settings },
+  // { to: '/planner/profile', label: 'Profile', icon: Settings },
 ];
 
 const adminLinks = [
@@ -25,14 +25,21 @@ const adminLinks = [
   { to: '/admin/users', label: 'Users', icon: Users },
   { to: '/admin/sensors', label: 'Sensors', icon: Cpu },
   { to: '/admin/health', label: 'System Health', icon: Activity },
-  { to: '/admin/settings', label: 'Settings', icon: Settings },
+  // { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
-const linksByRole = {
+export const linksByRole = {
   [ROLES.MINER]: minerLinks,
   [ROLES.PLANNER]: plannerLinks,
   [ROLES.ADMIN]: adminLinks,
 };
+
+export const profilePath = {
+  [ROLES.MINER]: '/miner/profile',
+  [ROLES.PLANNER]: '/planner/profile',
+  [ROLES.ADMIN]: '/admin/settings',
+};
+
 
 const Sidebar = () => {
   const { role } = useAuth();
