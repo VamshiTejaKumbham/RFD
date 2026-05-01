@@ -4,77 +4,181 @@ import { getRiskBadgeClass, formatTimestamp } from '../../utils/riskHelpers';
 import { Bell, CheckCircle } from 'lucide-react';
 import { useEffect } from 'react';
 
+const levelColor = {
+  critical: 'var(--red)',
+  danger: 'var(--amber)',
+  high: 'var(--amber)',
+  moderate: '#ffc800',
+  low: 'var(--green)',
+};
+
 const MinerAlerts = () => {
   const dispatch = useDispatch();
   const alerts = useSelector((state) => state.alerts.alerts);
 
   useEffect(() => {
-    dispatch(fetchMyAlerts()); 
-  }, [dispatch]);  
+    dispatch(fetchMyAlerts());
+  }, [dispatch]);
 
-  const sorted = [...alerts].sort(
-    (a, b) => new Date(b.generatedAt) - new Date(a.generatedAt)
-  );
+  const sorted = [...alerts].sort((a, b) => new Date(b.generatedAt) - new Date(a.generatedAt));
 
   return (
-    <div className="mx-auto max-w-3xl border p-6">
-      <div className="mb-6 flex items-center gap-2">
-        <Bell size={22} className="text-blue-600" />
+    <div style={{ maxWidth: 720, margin: '0 auto', paddingBottom: '2rem' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          marginBottom: '1.5rem',
+          paddingTop: '0.5rem',
+        }}
+      >
+        <div
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 8,
+            background: 'rgba(0,229,255,0.1)',
+            border: '1px solid var(--cyan-border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Bell size={16} style={{ color: 'var(--cyan)' }} />
+        </div>
         <div>
-          <h1 className="text-xl font-bold text-gray-800">My Alerts</h1>
-          <p className="text-sm text-gray-500">All alerts assigned to your location.</p>
+          <h1 className="cyber-title" style={{ fontSize: '1.3rem', margin: 0 }}>
+            MY ALERTS
+          </h1>
+          <p
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.65rem',
+              color: 'var(--text-muted)',
+              margin: 0,
+              letterSpacing: '0.08em',
+            }}
+          >
+            ALL ALERTS ASSIGNED TO YOUR LOCATION
+          </p>
         </div>
       </div>
 
       {sorted.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 py-20 text-gray-400">
-          <CheckCircle size={48} />
-          <p className="text-lg font-medium">No alerts at this time</p>
-          <p className="text-sm">Your area is currently safe. Stay alert.</p>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.75rem',
+            padding: '5rem 1rem',
+          }}
+        >
+          <CheckCircle size={40} style={{ color: 'var(--green)', opacity: 0.5 }} />
+          <p
+            style={{
+              fontFamily: 'var(--font-head)',
+              fontSize: '1.1rem',
+              color: 'var(--text-secondary)',
+              letterSpacing: '0.1em',
+            }}
+          >
+            ALL CLEAR
+          </p>
+          <p
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.68rem',
+              color: 'var(--text-muted)',
+            }}
+          >
+            YOUR AREA IS CURRENTLY SAFE. STAY ALERT.
+          </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
-          {sorted.map((alert) => (
-            <div
-              key={alert._id}
-              className={`flex items-start justify-between gap-4 rounded-xl border bg-white p-4 shadow-sm ${
-                alert.alertLevel === 'critical'
-                  ? 'border-l-4 border-l-red-700'
-                  : alert.alertLevel === 'danger'
-                    ? 'border-l-4 border-l-orange-500'
-                    : 'border-l-4 border-l-yellow-400'
-              }`}
-            >
-              <div className="flex-1">
-                <div className="mb-1 flex items-center gap-2">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${getRiskBadgeClass(alert.alertLevel)}`}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+          {sorted.map((alert) => {
+            const color = levelColor[alert.alertLevel] || 'var(--cyan)';
+            return (
+              <div
+                key={alert._id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: '1rem',
+                  background: 'var(--bg-card)',
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderLeft: `3px solid ${color}`,
+                  padding: '0.9rem 1rem',
+                  boxShadow: `0 0 16px ${color}12`,
+                }}
+              >
+                <div style={{ flex: 1 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      marginBottom: '0.4rem',
+                    }}
                   >
-                    {alert.alertLevel.toUpperCase()}
-                  </span>
-                  {alert.acknowledged && (
-                    <span className="flex items-center gap-1 text-xs font-medium text-green-600">
-                      <CheckCircle size={12} /> Acknowledged
+                    <span className={getRiskBadgeClass(alert.alertLevel)}>
+                      {alert.alertLevel.toUpperCase()}
                     </span>
-                  )}
+                    {alert.acknowledged && (
+                      <span
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.62rem',
+                          color: 'var(--green)',
+                        }}
+                      >
+                        <CheckCircle size={11} /> ACKNOWLEDGED
+                      </span>
+                    )}
+                  </div>
+                  <p
+                    style={{
+                      fontSize: '0.85rem',
+                      color: 'var(--text-primary)',
+                      margin: '0 0 0.25rem',
+                    }}
+                  >
+                    {alert.alertMessage}
+                  </p>
+                  <p
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.62rem',
+                      color: 'var(--text-muted)',
+                      margin: 0,
+                    }}
+                  >
+                    {formatTimestamp(alert.generatedAt)}
+                  </p>
                 </div>
-                <p className="mt-1 text-sm text-gray-800">{alert.alertMessage}</p>
-                <p className="mt-1 text-xs text-gray-400">{formatTimestamp(alert.generatedAt)}</p>
+                {!alert.acknowledged && (
+                  <button
+                    onClick={() => dispatch(acknowledgeAlertAsync(alert._id))}
+                    className="btn-cyber"
+                    style={{ padding: '0.3rem 0.7rem', fontSize: '0.68rem', flexShrink: 0 }}
+                  >
+                    ACKNOWLEDGE
+                  </button>
+                )}
               </div>
-              {!alert.acknowledged && (
-                <button
-                  onClick={() => dispatch(acknowledgeAlertAsync(alert._id))}
-                  className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white transition hover:bg-blue-700"
-                >
-                  Acknowledge
-                </button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
   );
 };
-
 export default MinerAlerts;

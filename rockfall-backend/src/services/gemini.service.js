@@ -3,6 +3,10 @@ require('dotenv').config();
 
 // Initialize Gemini AI
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-mini';
+const MAX_RETRY_ATTEMPTS = parseInt(process.env.GEMINI_RETRY_COUNT, 10) || 2;
+const RETRY_DELAY_MS = parseInt(process.env.GEMINI_RETRY_DELAY_MS, 10) || 1000;
 
 // System prompt for RFD AI Assistant
 const SYSTEM_PROMPT = `You are RFD AI, an intelligent safety assistant for an open-pit mining operation. Your role is to provide helpful, accurate, and safety-focused guidance to miners, planners, and administrators.
@@ -14,6 +18,7 @@ Your capabilities include:
 - Answering questions about required safety equipment
 - Offering advice on work assignments and zone safety
 - Explaining incident reporting procedures
+- Using the latest real-time zone hazard and ML model risk data when answering zone safety questions
 
 Guidelines:
 - Always prioritize safety in your responses
@@ -32,32 +37,29 @@ Keep responses under 150 words unless detailed instructions are needed for safet
  * @returns {Promise<string>} - AI response
  */
 async function generateResponse(conversationHistory, context = {}) {
-  try {
-    // Using Gemini 2.5 Flash for fast responses 
-    const model = genAI.getGenerativeModel({ 
-      model: 'gemini-2.5-flash',
+  const messages = [...conversationHistory];
+  if (context && Object.keys(context).length > 0) {
+    const lastMessageIndex = messages.length - 1;
+    const contextInfo = formatContext(context);
+    messages[lastMessageIndex] = {
+      ...messages[lastMessageIndex],
+      content: `${contextInfo}\n\nUser question: ${messages[lastMessageIndex].content}`,
+    };
+  }
+
+  const geminiHistory = messages.slice(0, -1).map((msg) => ({
+    role: msg.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: msg.content }],
+  }));
+
+  const latestMessage = messages[messages.length - 1].content;
+
+  async function sendWithModel(modelName) {
+    const model = genAI.getGenerativeModel({
+      model: modelName,
       systemInstruction: SYSTEM_PROMPT,
     });
 
-    // Add context to the latest user message if provided
-    let messages = [...conversationHistory];
-    
-    if (context && Object.keys(context).length > 0) {
-      const lastMessageIndex = messages.length - 1;
-      const contextInfo = formatContext(context);
-      messages[lastMessageIndex] = {
-        ...messages[lastMessageIndex],
-        content: `${contextInfo}\n\nUser question: ${messages[lastMessageIndex].content}`
-      };
-    }
-
-    // Convert conversation history to Gemini format
-    const geminiHistory = messages.slice(0, -1).map((msg) => ({
-      role: msg.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: msg.content }],
-    }));
-
-    // Start chat with history
     const chat = model.startChat({
       history: geminiHistory,
       generationConfig: {
@@ -68,23 +70,53 @@ async function generateResponse(conversationHistory, context = {}) {
       },
     });
 
-    // Get the latest user message
-    const latestMessage = messages[messages.length - 1].content;
-
-    // Generate response
     const result = await chat.sendMessage(latestMessage);
-    const response = result.response;
-    const text = response.text();
+    return result.response.text();
+  }
 
-    return text;
-  } catch (error) {
-    console.error('Gemini API Error:', error);
-    
-    // Fallback response if API fails
-    if (error.message?.includes('API key')) {
+  const isRetryable = (error) => {
+    const status = error.status || error.statusCode || error?.response?.status;
+    return (
+      status === 503 ||
+      status === 429 ||
+      error.message?.includes('Service Unavailable') ||
+      error.message?.includes('high demand')
+    );
+  };
+
+  const attemptModel = async (modelName) => {
+    for (let attempt = 0; attempt < MAX_RETRY_ATTEMPTS; attempt += 1) {
+      try {
+        return await sendWithModel(modelName);
+      } catch (error) {
+        if (attempt === MAX_RETRY_ATTEMPTS - 1 || !isRetryable(error)) {
+          throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * (attempt + 1)));
+      }
+    }
+    throw new Error('Gemini retry failed');
+  };
+
+  try {
+    return await attemptModel(PRIMARY_MODEL);
+  } catch (primaryError) {
+    console.warn(`Primary model ${PRIMARY_MODEL} failed, trying fallback model ${FALLBACK_MODEL}`);
+    if (FALLBACK_MODEL && FALLBACK_MODEL !== PRIMARY_MODEL) {
+      try {
+        return await attemptModel(FALLBACK_MODEL);
+      } catch (fallbackError) {
+        console.error(`Fallback model ${FALLBACK_MODEL} failed:`, fallbackError);
+        if (fallbackError.message?.includes('API key')) {
+          throw new Error('AI Assistant configuration error. Please contact administrator.');
+        }
+        throw new Error('AI Assistant is temporarily unavailable. Please try again or contact your supervisor.');
+      }
+    }
+
+    if (primaryError.message?.includes('API key')) {
       throw new Error('AI Assistant configuration error. Please contact administrator.');
     }
-    
     throw new Error('AI Assistant is temporarily unavailable. Please try again or contact your supervisor.');
   }
 }
@@ -107,8 +139,20 @@ function formatContext(context) {
     parts.push(`Current risk level: ${context.riskLevel}`);
   }
   
-  if (context.nearbyAlerts && context.nearbyAlerts.length > 0) {
-    parts.push(`Active alerts: ${context.nearbyAlerts.length} alerts in nearby zones`);
+  if (context.zoneSafetySummary) {
+    parts.push(`Zone safety summary: ${context.zoneSafetySummary}`);
+  }
+
+  if (context.highRiskZones && context.highRiskZones.length > 0) {
+    parts.push(`High-risk zones: ${context.highRiskZones.join(', ')}`);
+  }
+
+  if (context.safeZones && context.safeZones.length > 0) {
+    parts.push(`Safe zones: ${context.safeZones.join(', ')}`);
+  }
+  
+  if (context.activeAlerts && context.activeAlerts.length > 0) {
+    parts.push(`Active alerts: ${context.activeAlerts.length}`);
   }
   
   if (parts.length === 0) return '';

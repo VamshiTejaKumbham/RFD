@@ -97,6 +97,23 @@ exports.login = async (req, res, next) => {
   }
 };
 
+// Verify token
+exports.verify = async (req, res, next) => {
+  try {
+    res.json({
+      user: {
+        id: req.user.id,
+        username: req.user.username,
+        role: req.user.role,
+        fullName: req.user.fullName,
+        email: req.user.email,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Logout
 exports.logout = async (req, res, next) => {
   try {

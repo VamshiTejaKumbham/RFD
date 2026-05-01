@@ -1,10 +1,16 @@
 import { useState } from 'react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
-import { FileText, MapPin, AlertTriangle } from 'lucide-react';
+import { FileText, MapPin, AlertTriangle, CheckCircle } from 'lucide-react';
 
 const INCIDENT_TYPES = ['rockfall', 'near_miss', 'false_alarm'];
 const SEVERITIES = ['low', 'moderate', 'high', 'critical'];
+const severityColor = {
+  low: 'var(--green)',
+  moderate: '#ffc800',
+  high: 'var(--amber)',
+  critical: 'var(--red)',
+};
 
 const MinerIncidentReport = () => {
   const [form, setForm] = useState({
@@ -19,19 +25,14 @@ const MinerIncidentReport = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    if (name === 'latitude' || name === 'longitude') {
-      setForm((prev) => ({
-        ...prev,
-        location: { ...prev.location, [name]: value },
-      }));
-    } else {
-      setForm((prev) => ({ ...prev, [name]: value }));
-    }
+    if (name === 'latitude' || name === 'longitude')
+      setForm((prev) => ({ ...prev, location: { ...prev.location, [name]: value } }));
+    else setForm((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleGetLocation = () => {
     if (!navigator.geolocation) {
-      toast.error('Geolocation not supported by your browser.');
+      toast.error('Geolocation not supported.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -45,7 +46,7 @@ const MinerIncidentReport = () => {
         }));
         toast.success('Location captured!');
       },
-      () => toast.error('Unable to fetch location.')
+      () => toast.error('Unable to fetch location.'),
     );
   };
 
@@ -61,72 +62,151 @@ const MinerIncidentReport = () => {
         ...form,
         location: {
           type: 'Point',
-          coordinates: [
-            parseFloat(form.location.longitude),
-            parseFloat(form.location.latitude),
-          ],
+          coordinates: [parseFloat(form.location.longitude), parseFloat(form.location.latitude)],
         },
       });
-      toast.success('Incident reported successfully!');
+      toast.success('Incident reported!');
       setSubmitted(true);
     } catch {
-      toast.error('Failed to submit report. Try again.');
+      toast.error('Failed to submit. Try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  if (submitted) {
+  if (submitted)
     return (
-      <div className="p-6 max-w-xl mx-auto flex flex-col items-center 
-        justify-center gap-4 py-24 text-center">
-        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center 
-          justify-center text-green-600 text-3xl">✓</div>
-        <h2 className="text-xl font-bold text-gray-800">Report Submitted</h2>
-        <p className="text-gray-500 text-sm">
-          Your incident has been logged. Safety team has been notified.
+      <div
+        style={{
+          maxWidth: 480,
+          margin: '4rem auto',
+          textAlign: 'center',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '1rem',
+        }}
+      >
+        <div
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: '50%',
+            background: 'var(--green-dim)',
+            border: '1px solid rgba(0,255,136,0.3)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <CheckCircle size={24} style={{ color: 'var(--green)' }} />
+        </div>
+        <h2 className="cyber-title" style={{ fontSize: '1.3rem' }}>
+          REPORT SUBMITTED
+        </h2>
+        <p
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.7rem',
+            color: 'var(--text-muted)',
+            letterSpacing: '0.06em',
+          }}
+        >
+          INCIDENT LOGGED — SAFETY TEAM NOTIFIED
         </p>
         <button
-          onClick={() => { setSubmitted(false); setForm({ incidentType: '', severity: '',
-            description: '', location: { latitude: '', longitude: '' }, investigationNotes: '' }); }}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 
-            rounded-lg text-sm transition">
-          Submit Another
+          onClick={() => {
+            setSubmitted(false);
+            setForm({
+              incidentType: '',
+              severity: '',
+              description: '',
+              location: { latitude: '', longitude: '' },
+              investigationNotes: '',
+            });
+          }}
+          className="btn-cyber"
+          style={{ marginTop: '0.5rem' }}
+        >
+          SUBMIT ANOTHER
         </button>
       </div>
     );
-  }
 
   return (
-    <div className="p-6 max-w-2xl mx-auto">
-      <div className="flex items-center gap-2 mb-6">
-        <FileText size={22} className="text-blue-600" />
+    <div style={{ maxWidth: 680, margin: '0 auto', paddingBottom: '2rem' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          marginBottom: '1.5rem',
+          paddingTop: '0.5rem',
+        }}
+      >
+        <div
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 8,
+            background: 'rgba(255,26,75,0.1)',
+            border: '1px solid rgba(255,26,75,0.25)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <FileText size={16} style={{ color: 'var(--red)' }} />
+        </div>
         <div>
-          <h1 className="text-xl font-bold text-gray-800">Report Incident</h1>
-          <p className="text-gray-500 text-sm">
-            Submit a rockfall event or near-miss report.
+          <h1 className="cyber-title" style={{ fontSize: '1.3rem', margin: 0 }}>
+            REPORT INCIDENT
+          </h1>
+          <p
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.65rem',
+              color: 'var(--text-muted)',
+              margin: 0,
+            }}
+          >
+            SUBMIT A ROCKFALL EVENT OR NEAR-MISS REPORT
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-sm 
-        border p-6 flex flex-col gap-5">
-
+      <form
+        onSubmit={handleSubmit}
+        className="panel"
+        style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
+      >
         {/* Incident Type */}
         <div>
-          <label className="text-sm font-medium text-gray-700 mb-1 block">
-            Incident Type <span className="text-red-500">*</span>
+          <label className="cyber-label" style={{ display: 'block', marginBottom: '0.6rem' }}>
+            // INCIDENT TYPE *
           </label>
-          <div className="flex gap-3 flex-wrap">
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             {INCIDENT_TYPES.map((type) => (
               <button
                 key={type}
                 type="button"
                 onClick={() => setForm((p) => ({ ...p, incidentType: type }))}
-                className={`px-4 py-2 rounded-lg text-sm border transition capitalize
-                  ${form.incidentType === type
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400'}`}>
+                style={{
+                  padding: '0.4rem 0.9rem',
+                  borderRadius: 6,
+                  fontSize: '0.8rem',
+                  fontFamily: 'var(--font-head)',
+                  fontWeight: 600,
+                  letterSpacing: '0.06em',
+                  textTransform: 'capitalize',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  background:
+                    form.incidentType === type ? 'rgba(0,229,255,0.15)' : 'var(--bg-input)',
+                  color: form.incidentType === type ? 'var(--cyan)' : 'var(--text-secondary)',
+                  border: `1px solid ${form.incidentType === type ? 'var(--cyan)' : 'var(--cyan-border)'}`,
+                }}
+              >
                 {type.replace('_', ' ')}
               </button>
             ))}
@@ -135,24 +215,33 @@ const MinerIncidentReport = () => {
 
         {/* Severity */}
         <div>
-          <label className="text-sm font-medium text-gray-700 mb-1 block">
-            Severity <span className="text-red-500">*</span>
+          <label className="cyber-label" style={{ display: 'block', marginBottom: '0.6rem' }}>
+            // SEVERITY *
           </label>
-          <div className="flex gap-3 flex-wrap">
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             {SEVERITIES.map((s) => {
-              const colors = {
-                low: 'bg-green-500', moderate: 'bg-yellow-500',
-                high: 'bg-orange-500', critical: 'bg-red-600',
-              };
+              const color = severityColor[s];
               return (
                 <button
                   key={s}
                   type="button"
                   onClick={() => setForm((p) => ({ ...p, severity: s }))}
-                  className={`px-4 py-2 rounded-lg text-sm border transition capitalize
-                    ${form.severity === s
-                      ? `${colors[s]} text-white border-transparent`
-                      : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'}`}>
+                  style={{
+                    padding: '0.4rem 0.9rem',
+                    borderRadius: 6,
+                    fontSize: '0.8rem',
+                    fontFamily: 'var(--font-head)',
+                    fontWeight: 600,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s',
+                    background: form.severity === s ? `${color}20` : 'var(--bg-input)',
+                    color: form.severity === s ? color : 'var(--text-secondary)',
+                    border: `1px solid ${form.severity === s ? color : 'var(--cyan-border)'}`,
+                    boxShadow: form.severity === s ? `0 0 10px ${color}30` : 'none',
+                  }}
+                >
                   {s}
                 </button>
               );
@@ -162,8 +251,8 @@ const MinerIncidentReport = () => {
 
         {/* Description */}
         <div>
-          <label className="text-sm font-medium text-gray-700 mb-1 block">
-            Description <span className="text-red-500">*</span>
+          <label className="cyber-label" style={{ display: 'block', marginBottom: '0.6rem' }}>
+            // DESCRIPTION *
           </label>
           <textarea
             name="description"
@@ -171,47 +260,65 @@ const MinerIncidentReport = () => {
             onChange={handleChange}
             rows={4}
             placeholder="Describe what happened..."
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 
-              text-sm outline-none focus:ring-2 focus:ring-blue-400 resize-none"
+            className="cyber-input"
+            style={{ resize: 'none' }}
           />
         </div>
 
         {/* Location */}
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-sm font-medium text-gray-700">Location</label>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '0.6rem',
+            }}
+          >
+            <label className="cyber-label">// LOCATION COORDINATES</label>
             <button
               type="button"
               onClick={handleGetLocation}
-              className="flex items-center gap-1 text-xs text-blue-600 
-                hover:text-blue-800 transition">
-              <MapPin size={13} /> Use My Location
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.65rem',
+                color: 'var(--cyan)',
+                letterSpacing: '0.08em',
+              }}
+            >
+              <MapPin size={12} /> USE MY LOCATION
             </button>
           </div>
-          <div className="flex gap-3">
+          <div style={{ display: 'flex', gap: '0.75rem' }}>
             <input
               name="latitude"
               value={form.location.latitude}
               onChange={handleChange}
               placeholder="Latitude"
-              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 
-                text-sm outline-none focus:ring-2 focus:ring-blue-400"
+              className="cyber-input"
+              style={{ flex: 1 }}
             />
             <input
               name="longitude"
               value={form.location.longitude}
               onChange={handleChange}
               placeholder="Longitude"
-              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 
-                text-sm outline-none focus:ring-2 focus:ring-blue-400"
+              className="cyber-input"
+              style={{ flex: 1 }}
             />
           </div>
         </div>
 
-        {/* Investigation Notes */}
+        {/* Notes */}
         <div>
-          <label className="text-sm font-medium text-gray-700 mb-1 block">
-            Additional Notes
+          <label className="cyber-label" style={{ display: 'block', marginBottom: '0.6rem' }}>
+            // ADDITIONAL NOTES
           </label>
           <textarea
             name="investigationNotes"
@@ -219,23 +326,22 @@ const MinerIncidentReport = () => {
             onChange={handleChange}
             rows={2}
             placeholder="Any additional observations..."
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 
-              text-sm outline-none focus:ring-2 focus:ring-blue-400 resize-none"
+            className="cyber-input"
+            style={{ resize: 'none' }}
           />
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="bg-red-600 hover:bg-red-700 text-white font-semibold 
-            py-2.5 rounded-lg text-sm transition disabled:opacity-50 
-            flex items-center justify-center gap-2">
-          <AlertTriangle size={16} />
-          {loading ? 'Submitting...' : 'Submit Incident Report'}
+          className="btn-cyber btn-danger"
+          style={{ width: '100%', padding: '0.75rem', fontSize: '0.85rem' }}
+        >
+          <AlertTriangle size={15} />
+          {loading ? 'TRANSMITTING...' : 'SUBMIT INCIDENT REPORT'}
         </button>
       </form>
     </div>
   );
 };
-
 export default MinerIncidentReport;

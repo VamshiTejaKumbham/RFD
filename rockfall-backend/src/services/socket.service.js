@@ -1,17 +1,27 @@
+const jwt = require('jsonwebtoken');
+
 let io = null;
 
 const initializeSocket = (socketIO) => {
   io = socketIO;
 
-  io.on('connection', (socket) => {
-    console.log(`Client connected: ${socket.id}`);
+  io.use((socket, next) => {
+    const token = socket.handshake.auth.token;
+    if (!token) {
+      return next(new Error('Authentication error'));
+    }
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      socket.userId = decoded.id;
+      socket.join(`user_${decoded.id}`);
+      next();
+    } catch (err) {
+      next(new Error('Authentication error'));
+    }
+  });
 
-    // Store user ID with socket
-    socket.on('authenticate', (userId) => {
-      socket.userId = userId;
-      socket.join(`user_${userId}`);
-      console.log(`User ${userId} authenticated on socket ${socket.id}`);
-    });
+  io.on('connection', (socket) => {
+    console.log(`Client connected: ${socket.id}, user: ${socket.userId}`);
 
     socket.on('disconnect', () => {
       console.log(`Client disconnected: ${socket.id}`);

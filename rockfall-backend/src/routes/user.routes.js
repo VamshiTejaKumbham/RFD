@@ -10,6 +10,12 @@ router.get('/',
   userController.getAllUsers
 );
 
+router.get('/assignable', 
+  authenticateToken, 
+  authorizeRoles('administrator', 'planner'), 
+  userController.getAssignableUsers
+);
+
 router.get('/:id', authenticateToken, userController.getUserById);
 
 router.put('/:id', 

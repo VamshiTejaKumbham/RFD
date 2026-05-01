@@ -91,7 +91,7 @@ const RiskMarker = ({ position, zone }) => {
 const GroundPlane = () => (
   <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -8, 0]} receiveShadow>
     <planeGeometry args={[100, 100]} />
-    <meshStandardMaterial color="#794b29" roughness={0.9} metalness={0.1} />
+    <meshStandardMaterial color="#04091a" roughness={2} metalness={0} />
   </mesh>
 );
 
@@ -215,11 +215,14 @@ const Model3DViewer = ({ modelPath = '/models/pitmin.glb', token }) => {
   // Static 3-D positions keyed by zone name fragment.
   // Extend this map as you add zones to the DB.
   const zonePositions = {
-    'Zone A': [1, 2, 5],
+    'Zone D': [5, 1, 4],
     'Zone B': [-2, 1, 4],
-    'Zone C': [2, 1, -5],
-    'Zone D': [-3, 1, -5],
+    'Zone C': [6, 1, -5],
+    'Zone A': [0, 1, -5],
   };
+
+  // x -- 4 to -3
+  // z -- 5 to -3
 
   // Resolve a position for a zone by matching its name
   const resolvePosition = (zoneName = '') => {
@@ -230,7 +233,7 @@ const Model3DViewer = ({ modelPath = '/models/pitmin.glb', token }) => {
   };
 
   return (
-    <div className="relative h-full w-full bg-gradient-to-b from-gray-900 to-gray-800">
+    <div className="relative h-full w-full">
       {/* Status badges – outside the Canvas so they're normal DOM elements */}
       {loading && (
         <div className="absolute left-4 top-4 z-10 rounded-lg border border-gray-700 bg-gray-900 bg-opacity-90 px-3 py-2 text-xs text-blue-400">
@@ -248,21 +251,25 @@ const Model3DViewer = ({ modelPath = '/models/pitmin.glb', token }) => {
         </div>
       )}
 
-      <Canvas shadows camera={{ position: [20, 15, 20], fov: 50 }}>
+      <Canvas
+        shadows
+        camera={{ position: [20, 15, 20], fov: 50 }}
+        gl={{ alpha: true, antialias: true }}
+      >
         {/* Lighting */}
         <ambientLight intensity={0.6} />
-        <directionalLight
+        {/* <directionalLight
           position={[10, 10, 5]}
           intensity={1.2}
           castShadow
           shadow-mapSize-width={2048}
           shadow-mapSize-height={2048}
-        />
+        /> */}
         <pointLight position={[-10, 10, -10]} intensity={0.5} />
 
-        <color attach="background" args={['#57b7dd']} />
+        <color attach="background" args={['#04091a']} />
         <Environment preset="sunset" />
-        <GroundPlane />
+        {/* <GroundPlane /> */}
 
         <OrbitControls
           enablePan

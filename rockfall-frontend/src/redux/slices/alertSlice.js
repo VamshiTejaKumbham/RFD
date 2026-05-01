@@ -75,8 +75,17 @@ const alertSlice = createSlice({
     },
 
     addAlert: (state, action) => {
-      state.alerts.unshift(action.payload);
-      state.unreadCount += 1;
+      const existingIndex = state.alerts.findIndex((a) => a._id === action.payload._id);
+      if (existingIndex >= 0) {
+        // Update existing alert
+        state.alerts[existingIndex] = action.payload;
+      } else {
+        // Add new alert
+        state.alerts.unshift(action.payload);
+        state.unreadCount += 1;
+      }
+      // Recalculate unread count
+      state.unreadCount = state.alerts.filter((a) => !a.acknowledged).length;
     },
     // Keep for optimistic local-only acknowledge if needed
     acknowledgeAlert: (state, action) => {

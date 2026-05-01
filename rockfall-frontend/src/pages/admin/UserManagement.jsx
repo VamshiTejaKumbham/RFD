@@ -1,43 +1,53 @@
-import { useState } from 'react';
-import { Users, Plus, Trash2, X } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Users, Plus, Trash2, X, Power } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { ROLES } from '../../constants';
+import useAuth from '../../hooks/useAuth';
 
-// Mock users — replace with API fetch in Phase 4
-const mockUsers = [
-  { id: 1, fullName: 'Arjun Mehta', username: 'arjun_m', role: 'miner', email: 'arjun@mine.com', active: true },
-  { id: 2, fullName: 'Priya Sharma', username: 'priya_s', role: 'planner', email: 'priya@mine.com', active: true },
-  { id: 3, fullName: 'Admin User', username: 'admin1', role: 'administrator', email: 'admin@mine.com', active: true },
-  { id: 4, fullName: 'Ravi Kumar', username: 'ravi_k', role: 'miner', email: 'ravi@mine.com', active: false },
-];
-
-const roleBadge = {
-  miner: 'bg-blue-100 text-blue-700',
-  planner: 'bg-purple-100 text-purple-700',
-  administrator: 'bg-green-100 text-green-700',
-};
+const roleColor = { miner: 'var(--cyan)', planner: '#a78bfa', administrator: 'var(--green)' };
 
 const UserManagement = () => {
-  const [users, setUsers] = useState(mockUsers);
+  const { user: currentUser } = useAuth();
+  const [users, setUsers] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
-    fullName: '', username: '', email: '',
-    password: '', role: ROLES.MINER,
+    fullName: '',
+    username: '',
+    email: '',
+    password: '',
+    role: ROLES.MINER,
   });
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(true);
 
-  const handleChange = (e) =>
-    setForm((p) => ({ ...p, [e.target.name]: e.target.value }));
+  const fetchUsers = async () => {
+    try {
+      const response = await api.get('/users');
+      setUsers(response.data.users);
+    } catch (error) {
+      toast.error('Failed to fetch users.');
+      console.error(error);
+    } finally {
+      setFetching(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const handleChange = (e) => setForm((p) => ({ ...p, [e.target.name]: e.target.value }));
 
   const handleCreate = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
       await api.post('/auth/register', form);
-      toast.success('User created successfully!');
+      toast.success('User created!');
       setShowForm(false);
       setForm({ fullName: '', username: '', email: '', password: '', role: ROLES.MINER });
+      fetchUsers(); // Refetch users after creating
     } catch {
       toast.error('Failed to create user.');
     } finally {
@@ -45,127 +55,278 @@ const UserManagement = () => {
     }
   };
 
-  const handleDelete = (id) => {
-    setUsers((prev) => prev.filter((u) => u.id !== id));
-    toast.success('User removed.');
+  const handleDelete = async (id) => {
+    try {
+      await api.delete(`/users/${id}`);
+      setUsers((prev) => prev.filter((u) => u.id !== id));
+      toast.success('User deleted.');
+    } catch (error) {
+      toast.error('Failed to delete user.');
+      console.error(error);
+    }
+  };
+
+  const handleToggleActive = async (id, currentActive) => {
+    if (id === currentUser?.id) {
+      toast.error('You cannot deactivate yourself.');
+      return;
+    }
+    try {
+      await api.put(`/users/${id}`, { active: !currentActive });
+      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, active: !u.active } : u)));
+      toast.success(`User ${!currentActive ? 'activated' : 'deactivated'}.`);
+    } catch (error) {
+      toast.error('Failed to update user status.');
+      console.error(error);
+    }
   };
 
   return (
-    <div className="p-6 flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Users size={22} className="text-blue-600" />
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1.25rem',
+        paddingTop: '0.5rem',
+        paddingBottom: '2rem',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 8,
+              background: 'rgba(0,229,255,0.1)',
+              border: '1px solid var(--cyan-border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Users size={16} style={{ color: 'var(--cyan)' }} />
+          </div>
           <div>
-            <h1 className="text-xl font-bold text-gray-800">User Management</h1>
-            <p className="text-gray-500 text-sm">Create, update, and manage user accounts.</p>
+            <h1 className="cyber-title" style={{ fontSize: '1.3rem', margin: 0 }}>
+              USER MANAGEMENT
+            </h1>
+            <p
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.65rem',
+                color: 'var(--text-muted)',
+                margin: 0,
+              }}
+            >
+              CREATE, UPDATE AND MANAGE USER ACCOUNTS
+            </p>
           </div>
         </div>
         <button
           onClick={() => setShowForm(!showForm)}
-          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 
-            text-white text-sm px-4 py-2 rounded-lg transition">
-          {showForm ? <X size={15} /> : <Plus size={15} />}
-          {showForm ? 'Cancel' : 'Add User'}
+          className={`btn-cyber ${showForm ? 'btn-danger' : ''}`}
+          style={{ gap: '0.4rem' }}
+        >
+          {showForm ? (
+            <>
+              <X size={14} /> CANCEL
+            </>
+          ) : (
+            <>
+              <Plus size={14} /> ADD USER
+            </>
+          )}
         </button>
       </div>
 
-      {/* Create User Form */}
       {showForm && (
-        <div className="bg-white rounded-xl shadow-sm border p-6">
-          <p className="text-sm font-semibold text-gray-700 mb-4">New User</p>
-          <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="panel" style={{ padding: '1.25rem' }}>
+          <p className="cyber-label" style={{ marginBottom: '1rem' }}>
+            // NEW USER
+          </p>
+          <form
+            onSubmit={handleCreate}
+            style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}
+          >
             {[
-              { name: 'fullName', label: 'Full Name', type: 'text' },
-              { name: 'username', label: 'Username', type: 'text' },
-              { name: 'email', label: 'Email', type: 'email' },
-              { name: 'password', label: 'Password', type: 'password' },
-            ].map(({ name, label, type }) => (
+              ['fullName', 'Full Name', 'text'],
+              ['username', 'Username', 'text'],
+              ['email', 'Email', 'email'],
+              ['password', 'Password', 'password'],
+            ].map(([name, label, type]) => (
               <div key={name}>
-                <label className="text-sm text-gray-600 mb-1 block">{label}</label>
+                <label className="cyber-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
+                  // {label.toUpperCase()}
+                </label>
                 <input
                   name={name}
                   type={type}
                   value={form[name]}
                   onChange={handleChange}
                   required
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 
-                    text-sm outline-none focus:ring-2 focus:ring-blue-400"
+                  className="cyber-input"
+                  placeholder={label}
                 />
               </div>
             ))}
             <div>
-              <label className="text-sm text-gray-600 mb-1 block">Role</label>
-              <select
-                name="role"
-                value={form.role}
-                onChange={handleChange}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 
-                  text-sm outline-none focus:ring-2 focus:ring-blue-400">
+              <label className="cyber-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
+                // ROLE
+              </label>
+              <select name="role" value={form.role} onChange={handleChange} className="cyber-input">
                 <option value={ROLES.MINER}>Miner</option>
                 <option value={ROLES.PLANNER}>Planner</option>
                 <option value={ROLES.ADMIN}>Administrator</option>
               </select>
             </div>
-            <div className="md:col-span-2 flex justify-end">
-              <button
-                type="submit"
-                disabled={loading}
-                className="bg-blue-600 hover:bg-blue-700 text-white text-sm 
-                  px-6 py-2 rounded-lg transition disabled:opacity-50">
-                {loading ? 'Creating...' : 'Create User'}
+            <div style={{ gridColumn: '1/-1', display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="submit" disabled={loading} className="btn-cyber">
+                {loading ? 'CREATING...' : 'CREATE USER'}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Users Table */}
-      <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
+      <div className="panel" style={{ overflow: 'hidden' }}>
+        <table className="cyber-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Username</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fetching ? (
               <tr>
-                <th className="px-4 py-3 text-left">Name</th>
-                <th className="px-4 py-3 text-left">Username</th>
-                <th className="px-4 py-3 text-left">Email</th>
-                <th className="px-4 py-3 text-left">Role</th>
-                <th className="px-4 py-3 text-left">Status</th>
-                <th className="px-4 py-3 text-left">Actions</th>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>
+                  Loading users...
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {users.map((u) => (
-                <tr key={u.id} className="hover:bg-gray-50 transition">
-                  <td className="px-4 py-3 font-medium text-gray-800">{u.fullName}</td>
-                  <td className="px-4 py-3 text-gray-500">{u.username}</td>
-                  <td className="px-4 py-3 text-gray-500">{u.email}</td>
-                  <td className="px-4 py-3">
-                    <span className={`text-xs px-2 py-1 rounded-full font-semibold capitalize
-                      ${roleBadge[u.role]}`}>
-                      {u.role}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`text-xs px-2 py-1 rounded-full font-semibold
-                      ${u.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                      {u.active ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <button
-                      onClick={() => handleDelete(u.id)}
-                      className="text-red-500 hover:text-red-700 transition p-1 rounded">
-                      <Trash2 size={15} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ) : users.length === 0 ? (
+              <tr>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>
+                  No users found.
+                </td>
+              </tr>
+            ) : (
+              users.map((u) => {
+                const color = roleColor[u.role] || 'var(--cyan)';
+                return (
+                  <tr key={u.id}>
+                    <td style={{ fontFamily: 'var(--font-head)', fontWeight: 600 }}>
+                      {u.fullName}
+                    </td>
+                    <td
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        color: 'var(--text-secondary)',
+                        fontSize: '0.78rem',
+                      }}
+                    >
+                      {u.username}
+                    </td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{u.email}</td>
+                    <td>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.65rem',
+                          letterSpacing: '0.06em',
+                          color,
+                          background: `${color}15`,
+                          border: `1px solid ${color}30`,
+                          borderRadius: 4,
+                          padding: '0.15rem 0.5rem',
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        {u.role}
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.65rem',
+                          letterSpacing: '0.06em',
+                          color: u.active ? 'var(--green)' : 'var(--text-muted)',
+                          background: u.active ? 'rgba(0,255,136,0.1)' : 'rgba(255,255,255,0.05)',
+                          border: `1px solid ${u.active ? 'rgba(0,255,136,0.25)' : 'rgba(255,255,255,0.08)'}`,
+                          borderRadius: 4,
+                          padding: '0.15rem 0.5rem',
+                        }}
+                      >
+                        {u.active ? 'ACTIVE' : 'INACTIVE'}
+                      </span>
+                    </td>
+                    <td style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button
+                        onClick={() => handleToggleActive(u.id, u.active)}
+                        disabled={u.id === currentUser?.id}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          cursor: u.id === currentUser?.id ? 'not-allowed' : 'pointer',
+                          color: u.active ? 'var(--text-muted)' : 'var(--green)',
+                          padding: '0.25rem',
+                          borderRadius: 4,
+                          transition: 'color 0.2s',
+                          opacity: u.id === currentUser?.id ? 0.5 : 1,
+                        }}
+                        onMouseEnter={(e) => {
+                          if (u.id !== currentUser?.id) {
+                            e.currentTarget.style.color = u.active ? 'var(--red)' : 'var(--green)';
+                          }
+                        }}
+                        onMouseLeave={(e) => {
+                          if (u.id !== currentUser?.id) {
+                            e.currentTarget.style.color = u.active
+                              ? 'var(--text-muted)'
+                              : 'var(--green)';
+                          }
+                        }}
+                        title={
+                          u.id === currentUser?.id
+                            ? 'Cannot toggle yourself'
+                            : u.active
+                              ? 'Deactivate'
+                              : 'Activate'
+                        }
+                      >
+                        <Power size={14} />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(u.id)}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: 'var(--text-muted)',
+                          padding: '0.25rem',
+                          borderRadius: 4,
+                          transition: 'color 0.2s',
+                        }}
+                        onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--red)')}
+                        onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
+                        title="Delete"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );
 };
-
 export default UserManagement;

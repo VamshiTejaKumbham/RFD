@@ -2,31 +2,72 @@ import { getRiskBadgeClass, formatTimestamp } from '../../utils/riskHelpers';
 import { useDispatch } from 'react-redux';
 import { acknowledgeAlert } from '../../redux/slices/alertSlice';
 
+const levelBorder = {
+  critical: 'var(--red)',
+  danger: 'var(--amber)',
+  high: 'var(--amber)',
+  moderate: '#ffc800',
+  low: 'var(--green)',
+};
+
 const AlertBanner = ({ alert }) => {
   const dispatch = useDispatch();
+  const color = levelBorder[alert.alertLevel] || 'var(--cyan)';
 
   return (
-    <div className={`flex items-start justify-between p-4 rounded-lg border mb-2 
-      ${alert.alertLevel === 'critical' ? 'border-red-700 bg-red-50' :
-        alert.alertLevel === 'danger' ? 'border-orange-500 bg-orange-50' :
-        'border-yellow-400 bg-yellow-50'}`}>
-      <div>
-        <span className={`text-xs font-semibold px-2 py-1 rounded-full 
-          ${getRiskBadgeClass(alert.alertLevel)}`}>
-          {alert.alertLevel.toUpperCase()}
+    <div
+      style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        padding: '0.75rem 0.9rem',
+        marginBottom: '0.5rem',
+        background: 'rgba(0,0,0,0.2)',
+        border: '1px solid rgba(255,255,255,0.06)',
+        borderLeft: `3px solid ${color}`,
+        borderRadius: 8,
+        boxShadow: `0 0 12px ${color}18`,
+      }}
+    >
+      <div style={{ flex: 1 }}>
+        <span className={getRiskBadgeClass(alert.alertLevel)}>
+          {alert.alertLevel?.toUpperCase()}
         </span>
-        <p className="mt-2 text-sm text-gray-800">{alert.alertMessage}</p>
-        <p className="text-xs text-gray-500 mt-1">{formatTimestamp(alert.generatedAt)}</p>
+        <p
+          style={{
+            margin: '0.45rem 0 0.2rem',
+            fontSize: '0.8rem',
+            color: 'var(--text-primary)',
+            lineHeight: 1.4,
+          }}
+        >
+          {alert.alertMessage}
+        </p>
+        <p
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.62rem',
+            color: 'var(--text-muted)',
+          }}
+        >
+          {formatTimestamp(alert.generatedAt)}
+        </p>
       </div>
       {!alert.acknowledged && (
         <button
           onClick={() => dispatch(acknowledgeAlert(alert._id))}
-          className="text-xs bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700 ml-4 shrink-0">
-          Acknowledge
+          className="btn-cyber"
+          style={{
+            padding: '0.25rem 0.6rem',
+            fontSize: '0.65rem',
+            marginLeft: '0.5rem',
+            flexShrink: 0,
+          }}
+        >
+          ACK
         </button>
       )}
     </div>
   );
 };
-
 export default AlertBanner;

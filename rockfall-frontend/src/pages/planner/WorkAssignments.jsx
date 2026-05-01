@@ -1,14 +1,36 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
-import { ClipboardList, Plus, X } from 'lucide-react';
+import { ClipboardList, Plus, X, Trash2, Edit, ChevronDown } from 'lucide-react';
 
-const statusColors = {
-  scheduled: 'bg-blue-100 text-blue-700',
-  in_progress: 'bg-yellow-100 text-yellow-700',
-  completed: 'bg-green-100 text-green-700',
-  cancelled: 'bg-gray-100 text-gray-500',
+const statusCfg = {
+  scheduled: {
+    color: 'var(--cyan)',
+    bg: 'rgba(0,229,255,0.08)',
+    border: 'rgba(0,229,255,0.25)',
+    label: 'SCHEDULED',
+  },
+  in_progress: {
+    color: '#ffc800',
+    bg: 'rgba(255,200,0,0.08)',
+    border: 'rgba(255,200,0,0.25)',
+    label: 'IN PROGRESS',
+  },
+  completed: {
+    color: 'var(--green)',
+    bg: 'rgba(0,255,136,0.08)',
+    border: 'rgba(0,255,136,0.25)',
+    label: 'COMPLETED',
+  },
+  cancelled: {
+    color: 'var(--text-muted)',
+    bg: 'rgba(255,255,255,0.04)',
+    border: 'rgba(255,255,255,0.1)',
+    label: 'CANCELLED',
+  },
 };
+const STATUS_OPTIONS = ['scheduled', 'in_progress', 'completed', 'cancelled'];
 
 const EMPTY_FORM = {
   workType: '',
@@ -16,37 +38,301 @@ const EMPTY_FORM = {
   scheduledStart: '',
   scheduledEnd: '',
   requiredEquipment: '',
-  assignedUserIds: '',
+  assignedUserIds: [],
 };
 
+const CyberLabel = ({ children }) => (
+  <label
+    style={{
+      fontFamily: 'var(--font-mono)',
+      fontSize: '0.63rem',
+      letterSpacing: '0.1em',
+      color: 'var(--text-muted)',
+      display: 'block',
+      marginBottom: '0.4rem',
+    }}
+  >
+    {children}
+  </label>
+);
+
+/* ── Datetime input with hidden browser chrome + cyan calendar icon ── */
+const DateTimeInput = ({ name, value, onChange, required }) => (
+  <div style={{ position: 'relative' }}>
+    <input
+      type="datetime-local"
+      name={name}
+      value={value}
+      onChange={onChange}
+      required={required}
+      className="cyber-input"
+      style={{ colorScheme: 'dark', paddingRight: '2.2rem' }}
+    />
+    <div
+      style={{
+        position: 'absolute',
+        right: '0.65rem',
+        top: '50%',
+        transform: 'translateY(-50%)',
+        pointerEvents: 'none',
+        color: 'var(--cyan)',
+        opacity: 0.45,
+      }}
+    >
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <line x1="16" y1="2" x2="16" y2="6" />
+        <line x1="8" y1="2" x2="8" y2="6" />
+        <line x1="3" y1="10" x2="21" y2="10" />
+      </svg>
+    </div>
+    <style>{`
+      input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+        opacity: 0; position: absolute; right: 0;
+        width: 2.2rem; height: 100%; cursor: pointer;
+      }
+      input[type="datetime-local"]::-webkit-inner-spin-button,
+      input[type="datetime-local"]::-webkit-clear-button { display: none; }
+    `}</style>
+  </div>
+);
+
+/* ── Custom status dropdown — portal-based to escape overflow:hidden on table ── */
+const StatusDropdown = ({ value, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const cur = statusCfg[value] || statusCfg.scheduled;
+
+  /* position the portal menu relative to the trigger button */
+  const openMenu = () => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    setMenuPos({
+      top: rect.bottom + window.scrollY + 5,
+      left: rect.left + window.scrollX,
+    });
+    setOpen(true);
+  };
+
+  /* close on outside click */
+  useEffect(() => {
+    if (!open) return;
+    const h = (e) => {
+      if (
+        triggerRef.current &&
+        !triggerRef.current.contains(e.target) &&
+        menuRef.current &&
+        !menuRef.current.contains(e.target)
+      )
+        setOpen(false);
+    };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, [open]);
+
+  const menu =
+    open &&
+    createPortal(
+      <div
+        ref={menuRef}
+        style={{
+          position: 'absolute',
+          top: menuPos.top,
+          left: menuPos.left,
+          zIndex: 9999,
+          minWidth: '148px',
+          background: '#040b14',
+          border: '1px solid rgba(0,229,255,0.18)',
+          borderRadius: '4px',
+          boxShadow: '0 12px 40px rgba(0,0,0,0.8), 0 0 20px rgba(0,229,255,0.05)',
+          overflow: 'hidden',
+        }}
+      >
+        {STATUS_OPTIONS.map((s) => {
+          const cfg = statusCfg[s];
+          const active = s === value;
+          return (
+            <button
+              key={s}
+              type="button"
+              onClick={() => {
+                onChange(s);
+                setOpen(false);
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                width: '100%',
+                padding: '8px 12px',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.62rem',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                color: cfg.color,
+                background: active ? cfg.bg : 'transparent',
+                border: 'none',
+                borderLeft: `2px solid ${active ? cfg.color : 'transparent'}`,
+                cursor: 'pointer',
+                textAlign: 'left',
+                transition: 'background 0.1s',
+              }}
+              onMouseEnter={(e) => {
+                if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.05)';
+              }}
+              onMouseLeave={(e) => {
+                if (!active) e.currentTarget.style.background = 'transparent';
+              }}
+            >
+              <span
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: '50%',
+                  flexShrink: 0,
+                  background: cfg.color,
+                  boxShadow: `0 0 5px ${cfg.color}`,
+                }}
+              />
+              {cfg.label}
+            </button>
+          );
+        })}
+      </div>,
+      document.body,
+    );
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={open ? () => setOpen(false) : openMenu}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '5px',
+          fontFamily: 'var(--font-mono)',
+          fontSize: '0.62rem',
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+          cursor: 'pointer',
+          whiteSpace: 'nowrap',
+          color: cur.color,
+          background: cur.bg,
+          border: `1px solid ${cur.border}`,
+          borderRadius: '4px',
+          padding: '3px 8px 3px 7px',
+          transition: 'filter 0.15s',
+        }}
+        onMouseEnter={(e) => (e.currentTarget.style.filter = 'brightness(1.25)')}
+        onMouseLeave={(e) => (e.currentTarget.style.filter = 'brightness(1)')}
+      >
+        <span
+          style={{
+            width: 5,
+            height: 5,
+            borderRadius: '50%',
+            flexShrink: 0,
+            background: cur.color,
+            boxShadow: `0 0 5px ${cur.color}`,
+          }}
+        />
+        {cur.label}
+        <ChevronDown
+          size={9}
+          style={{ transition: 'transform 0.18s', transform: open ? 'rotate(180deg)' : 'none' }}
+        />
+      </button>
+      {menu}
+    </>
+  );
+};
+
+/* ── Icon action button ── */
+const ActionBtn = ({ onClick, icon: Icon, color, hoverColor, title }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={title}
+    style={{
+      background: 'transparent',
+      border: 'none',
+      cursor: 'pointer',
+      color,
+      padding: '5px',
+      borderRadius: '3px',
+      lineHeight: 0,
+      transition: 'color 0.15s, background 0.15s',
+    }}
+    onMouseEnter={(e) => {
+      e.currentTarget.style.color = hoverColor || color;
+      e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
+    }}
+    onMouseLeave={(e) => {
+      e.currentTarget.style.color = color;
+      e.currentTarget.style.background = 'transparent';
+    }}
+  >
+    <Icon size={14} />
+  </button>
+);
+
+/* ══════════════════════ MAIN ══════════════════════ */
 const WorkAssignments = () => {
   const [assignments, setAssignments] = useState([]);
   const [zones, setZones] = useState([]);
+  const [users, setUsers] = useState([]);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
 
-  // Fetch assignments and zones on mount
   useEffect(() => {
-    const fetchData = async () => {
+    (async () => {
       try {
-        const [assignRes, zoneRes] = await Promise.all([
+        const [assignRes, zoneRes, userRes] = await Promise.all([
           api.get('/work-assignments'),
           api.get('/zones'),
+          api.get('/users/assignable'),
         ]);
         setAssignments(assignRes.data.assignments || []);
         setZones(zoneRes.data.zones || []);
+        setUsers(userRes.data.users || []);
       } catch {
         toast.error('Failed to load data.');
       } finally {
         setFetching(false);
       }
-    };
-    fetchData();
+    })();
   }, []);
 
   const handleChange = (e) => setForm((p) => ({ ...p, [e.target.name]: e.target.value }));
+
+  const handleAssignedUsersChange = (e) => {
+    const value = e.target.value;
+    const checked = e.target.checked;
+
+    setForm((p) => {
+      const current = Array.isArray(p.assignedUserIds) ? p.assignedUserIds : [];
+      return {
+        ...p,
+        assignedUserIds: checked ? [...current, value] : current.filter((id) => id !== value),
+      };
+    });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -58,202 +344,404 @@ const WorkAssignments = () => {
         scheduledStart: form.scheduledStart,
         scheduledEnd: form.scheduledEnd,
         requiredEquipment: form.requiredEquipment
-          ? form.requiredEquipment
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean)
-          : [],
-        assignedUserIds: form.assignedUserIds
-          ? form.assignedUserIds
-              .split(',')
-              .map((s) => parseInt(s.trim()))
-              .filter((n) => !isNaN(n))
-          : [],
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        assignedUserIds: (form.assignedUserIds || [])
+          .map((id) => parseInt(id, 10))
+          .filter((n) => !isNaN(n)),
       };
-
-      const res = await api.post('/work-assignments', payload);
-      // Prepend new assignment to list
-      setAssignments((prev) => [res.data.assignment, ...prev]);
-      toast.success('Assignment created!');
+      if (editingId) {
+        const res = await api.put(`/work-assignments/${editingId}`, payload);
+        setAssignments((p) => p.map((a) => (a._id === editingId ? res.data.assignment : a)));
+        toast.success('Assignment updated!');
+      } else {
+        const res = await api.post('/work-assignments', payload);
+        setAssignments((p) => [res.data.assignment, ...p]);
+        toast.success('Assignment created!');
+      }
       setShowForm(false);
+      setEditingId(null);
       setForm(EMPTY_FORM);
     } catch (err) {
-      const msg = err?.response?.data?.message || 'Failed to create assignment.';
-      toast.error(msg);
+      toast.error(err?.response?.data?.message || 'Failed to save.');
     } finally {
       setLoading(false);
     }
   };
 
+  const handleStatusChange = async (id, status) => {
+    try {
+      const res = await api.put(`/work-assignments/${id}`, { status });
+      setAssignments((p) => p.map((a) => (a._id === id ? res.data.assignment : a)));
+      toast.success('Status updated!');
+    } catch {
+      toast.error('Failed to update status.');
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this assignment?')) return;
+    try {
+      await api.delete(`/work-assignments/${id}`);
+      setAssignments((p) => p.filter((a) => a._id !== id));
+      toast.success('Deleted.');
+    } catch {
+      toast.error('Failed to delete.');
+    }
+  };
+
+  const handleEdit = (a) => {
+    setEditingId(a._id);
+    setForm({
+      workType: a.workType,
+      zoneId: a.zoneId?._id || a.zoneId,
+      scheduledStart: new Date(a.scheduledStart).toISOString().slice(0, 16),
+      scheduledEnd: new Date(a.scheduledEnd).toISOString().slice(0, 16),
+      requiredEquipment: a.requiredEquipment?.join(', ') || '',
+      assignedUserIds: a.assignedUserIds?.map((id) => String(id)) || [],
+    });
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <ClipboardList size={22} className="text-blue-600" />
+    <div
+      style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '2rem' }}
+    >
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 8,
+              background: 'rgba(0,229,255,0.1)',
+              border: '1px solid var(--cyan-border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <ClipboardList size={16} style={{ color: 'var(--cyan)' }} />
+          </div>
           <div>
-            <h1 className="text-xl font-bold text-gray-800">Work Assignments</h1>
-            <p className="text-sm text-gray-500">Manage work schedules and zone assignments.</p>
+            <h1 className="cyber-title" style={{ fontSize: '1.3rem', margin: 0 }}>
+              WORK ASSIGNMENTS
+            </h1>
+            <p
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.63rem',
+                color: 'var(--text-muted)',
+                margin: 0,
+              }}
+            >
+              MANAGE WORK SCHEDULES AND ZONE ASSIGNMENTS
+            </p>
           </div>
         </div>
         <button
           onClick={() => {
-            setShowForm(!showForm);
+            setShowForm((p) => !p);
+            setEditingId(null);
             setForm(EMPTY_FORM);
           }}
-          className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm text-white transition hover:bg-blue-700"
+          className="btn-cyber"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
         >
-          {showForm ? <X size={15} /> : <Plus size={15} />}
-          {showForm ? 'Cancel' : 'New Assignment'}
+          {showForm ? (
+            <>
+              <X size={13} /> CANCEL
+            </>
+          ) : (
+            <>
+              <Plus size={13} /> NEW ASSIGNMENT
+            </>
+          )}
         </button>
       </div>
 
-      {/* New Assignment Form */}
+      {/* Form */}
       {showForm && (
-        <div className="rounded-xl border bg-white p-6 shadow-sm">
-          <p className="mb-4 text-sm font-semibold text-gray-700">Create New Assignment</p>
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {/* Work Type */}
+        <div className="panel" style={{ padding: '1.4rem' }}>
+          <p
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.63rem',
+              letterSpacing: '0.12em',
+              color: 'var(--cyan)',
+              marginBottom: '1.1rem',
+            }}
+          >
+            // {editingId ? 'EDIT ASSIGNMENT' : 'NEW ASSIGNMENT'}
+          </p>
+          <form
+            onSubmit={handleSubmit}
+            style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}
+          >
             <div>
-              <label className="mb-1 block text-sm text-gray-600">Work Type</label>
+              <CyberLabel>// WORK_TYPE</CyberLabel>
               <input
                 name="workType"
                 value={form.workType}
                 onChange={handleChange}
                 required
                 placeholder="e.g. Blasting, Drilling"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-400"
+                className="cyber-input"
               />
             </div>
-
-            {/* Zone — dropdown populated from API */}
             <div>
-              <label className="mb-1 block text-sm text-gray-600">Zone</label>
+              <CyberLabel>// ZONE</CyberLabel>
               <select
                 name="zoneId"
                 value={form.zoneId}
                 onChange={handleChange}
                 required
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-400"
+                className="cyber-input"
+                style={{ cursor: 'pointer' }}
               >
                 <option value="">Select a zone</option>
                 {zones.map((z) => (
                   <option key={z._id} value={z._id}>
-                    {z.zoneName} {z.zoneType ? `(${z.zoneType})` : ''}
+                    {z.zoneName}
+                    {z.zoneType ? ` (${z.zoneType})` : ''}
                   </option>
                 ))}
               </select>
             </div>
-
-            {/* Start Time */}
             <div>
-              <label className="mb-1 block text-sm text-gray-600">Start Time</label>
-              <input
-                type="datetime-local"
+              <CyberLabel>// SCHEDULED_START</CyberLabel>
+              <DateTimeInput
                 name="scheduledStart"
                 value={form.scheduledStart}
                 onChange={handleChange}
                 required
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-400"
               />
             </div>
-
-            {/* End Time */}
             <div>
-              <label className="mb-1 block text-sm text-gray-600">End Time</label>
-              <input
-                type="datetime-local"
+              <CyberLabel>// SCHEDULED_END</CyberLabel>
+              <DateTimeInput
                 name="scheduledEnd"
                 value={form.scheduledEnd}
                 onChange={handleChange}
                 required
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-400"
               />
             </div>
-
-            {/* Assigned User IDs */}
-            <div className="md:col-span-2">
-              <label className="mb-1 block text-sm text-gray-600">
-                Assigned User IDs <span className="text-gray-400">(comma separated numbers)</span>
-              </label>
-              <input
-                name="assignedUserIds"
-                value={form.assignedUserIds}
-                onChange={handleChange}
-                placeholder="101, 102, 103"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-400"
-              />
+            <div style={{ gridColumn: '1/-1' }}>
+              <CyberLabel>
+                // ASSIGNED_USERS &nbsp;
+                <span style={{ opacity: 0.5 }}>(tap each miner to assign)</span>
+              </CyberLabel>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: users.length > 1 ? '1fr 1fr' : '1fr',
+                  gap: '0.6rem',
+                }}
+              >
+                {users.map((user) => (
+                  <label
+                    key={user.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.65rem',
+                      padding: '0.75rem',
+                      borderRadius: 8,
+                      background: form.assignedUserIds?.includes(String(user.id))
+                        ? 'rgba(0,229,255,0.12)'
+                        : 'rgba(255,255,255,0.03)',
+                      border: form.assignedUserIds?.includes(String(user.id))
+                        ? '1px solid rgba(0,229,255,0.3)'
+                        : '1px solid rgba(255,255,255,0.08)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      value={String(user.id)}
+                      checked={form.assignedUserIds?.includes(String(user.id))}
+                      onChange={handleAssignedUsersChange}
+                      style={{ cursor: 'pointer' }}
+                    />
+                    <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                      {user.fullName} ({user.username || user.role})
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {users.length === 0 ? (
+                <p
+                  style={{
+                    marginTop: '0.65rem',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.68rem',
+                    color: 'var(--red)',
+                  }}
+                >
+                  No active miners available for assignment.
+                </p>
+              ) : form.assignedUserIds?.length > 0 ? (
+                <p
+                  style={{
+                    marginTop: '0.65rem',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.68rem',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  Selected:{' '}
+                  {users
+                    .filter((user) => form.assignedUserIds.includes(String(user.id)))
+                    .map((user) => user.fullName)
+                    .join(', ')}
+                </p>
+              ) : null}
             </div>
-
-            {/* Required Equipment */}
-            <div className="md:col-span-2">
-              <label className="mb-1 block text-sm text-gray-600">
-                Required Equipment <span className="text-gray-400">(comma separated)</span>
-              </label>
+            <div style={{ gridColumn: '1/-1' }}>
+              <CyberLabel>
+                // REQUIRED_EQUIPMENT &nbsp;<span style={{ opacity: 0.5 }}>(comma separated)</span>
+              </CyberLabel>
               <input
                 name="requiredEquipment"
                 value={form.requiredEquipment}
                 onChange={handleChange}
                 placeholder="Helmet, PPE, Drill"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-400"
+                className="cyber-input"
               />
             </div>
-
-            <div className="flex justify-end md:col-span-2">
-              <button
-                type="submit"
-                disabled={loading}
-                className="rounded-lg bg-blue-600 px-6 py-2 text-sm text-white transition hover:bg-blue-700 disabled:opacity-50"
-              >
-                {loading ? 'Creating...' : 'Create Assignment'}
+            <div style={{ gridColumn: '1/-1', display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="submit" disabled={loading} className="btn-cyber">
+                {loading ? 'SAVING...' : editingId ? 'UPDATE ASSIGNMENT' : 'CREATE ASSIGNMENT'}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Assignment Table */}
-      <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
+      {/* Table */}
+      <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
         {fetching ? (
-          <div className="p-8 text-center text-sm text-gray-400">Loading assignments...</div>
+          <p
+            style={{
+              padding: '2rem',
+              textAlign: 'center',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.7rem',
+              color: 'var(--text-muted)',
+            }}
+          >
+            LOADING DATA...
+          </p>
         ) : assignments.length === 0 ? (
-          <div className="p-8 text-center text-sm text-gray-400">No assignments found.</div>
+          <p
+            style={{
+              padding: '2.5rem',
+              textAlign: 'center',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.7rem',
+              color: 'var(--text-muted)',
+            }}
+          >
+            NO ASSIGNMENTS FOUND
+          </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+          <div style={{ overflowX: 'auto' }}>
+            <table className="cyber-table" style={{ minWidth: '900px' }}>
+              <thead>
                 <tr>
-                  <th className="px-4 py-3 text-left">Work Type</th>
-                  <th className="px-4 py-3 text-left">Zone</th>
-                  <th className="px-4 py-3 text-left">Start</th>
-                  <th className="px-4 py-3 text-left">End</th>
-                  <th className="px-4 py-3 text-left">Equipment</th>
-                  <th className="px-4 py-3 text-left">Assigned Users</th>
-                  <th className="px-4 py-3 text-left">Status</th>
+                  <th>WORK TYPE</th>
+                  <th>ZONE</th>
+                  <th>START</th>
+                  <th>END</th>
+                  <th>EQUIPMENT</th>
+                  <th>USERS</th>
+                  <th>STATUS</th>
+                  <th>ACTIONS</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody>
                 {assignments.map((a) => (
-                  <tr key={a._id} className="transition hover:bg-gray-50">
-                    <td className="px-4 py-3 font-medium text-gray-800">{a.workType}</td>
-                    <td className="px-4 py-3 text-gray-600">{a.zoneId?.zoneName || 'N/A'}</td>
-                    <td className="px-4 py-3 text-gray-500">
-                      {new Date(a.scheduledStart).toLocaleString()}
+                  <tr key={a._id}>
+                    <td
+                      style={{
+                        fontFamily: 'var(--font-head)',
+                        fontWeight: 600,
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      {a.workType}
                     </td>
-                    <td className="px-4 py-3 text-gray-500">
-                      {new Date(a.scheduledEnd).toLocaleString()}
+                    <td style={{ color: 'var(--text-secondary)' }}>
+                      {a.zoneId?.zoneName || 'N/A'}
                     </td>
-                    <td className="px-4 py-3 text-gray-500">
+                    <td>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.68rem',
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        {new Date(a.scheduledStart).toLocaleString('en-IN', {
+                          timeZone: 'Asia/Kolkata',
+                        })}
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.68rem',
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        {new Date(a.scheduledEnd).toLocaleString('en-IN', {
+                          timeZone: 'Asia/Kolkata',
+                        })}
+                      </span>
+                    </td>
+                    <td style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
                       {a.requiredEquipment?.join(', ') || '—'}
                     </td>
-                    <td className="px-4 py-3 text-gray-500">
-                      {a.assignedUserIds?.join(', ') || '—'}
+                    <td
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.68rem',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      {a.assignedUsers?.length > 0
+                        ? a.assignedUsers.map((user) => user.fullName).join(', ')
+                        : a.assignedUserIds?.length > 0
+                          ? `${a.assignedUserIds.length} user(s)`
+                          : 'None'}
                     </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs font-semibold capitalize ${statusColors[a.status]}`}
-                      >
-                        {a.status.replace('_', ' ')}
-                      </span>
+                    <td>
+                      <StatusDropdown
+                        value={a.status}
+                        onChange={(s) => handleStatusChange(a._id, s)}
+                      />
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+                        <ActionBtn
+                          icon={Edit}
+                          onClick={() => handleEdit(a)}
+                          color="var(--cyan)"
+                          hoverColor="var(--cyan)"
+                          title="Edit"
+                        />
+                        <ActionBtn
+                          icon={Trash2}
+                          onClick={() => handleDelete(a._id)}
+                          color="var(--text-muted)"
+                          hoverColor="var(--red)"
+                          title="Delete"
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}

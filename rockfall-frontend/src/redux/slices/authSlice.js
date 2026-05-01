@@ -1,4 +1,5 @@
-import { createSlice } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import api from '../../api/axios';
 
 const initialState = {
   user: null,
@@ -7,6 +8,21 @@ const initialState = {
   loading: false,
   error: null,
 };
+
+export const verifyToken = createAsyncThunk('auth/verifyToken', async (_, { rejectWithValue }) => {
+  const token = localStorage.getItem('token');
+  if (!token) return rejectWithValue('No token');
+
+  try {
+    const res = await api.get('/auth/verify', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.data;
+  } catch (err) {
+    localStorage.removeItem('token');
+    return rejectWithValue('Invalid token');
+  }
+});
 
 const authSlice = createSlice({
   name: 'auth',
@@ -33,6 +49,20 @@ const authSlice = createSlice({
       state.isAuthenticated = false;
       localStorage.removeItem('token');
     },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(verifyToken.fulfilled, (state, action) => {
+        state.isAuthenticated = true;
+        state.user = action.payload.user;
+        state.token = localStorage.getItem('token');
+      })
+      .addCase(verifyToken.rejected, (state) => {
+        state.isAuthenticated = false;
+        state.user = null;
+        state.token = null;
+        localStorage.removeItem('token');
+      });
   },
 });
 

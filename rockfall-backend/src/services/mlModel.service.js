@@ -6,211 +6,199 @@ const User = require('../models/sql/User');
 const { broadcastRiskUpdate, broadcastAlert } = require('./socket.service');
 
 const ML_API_URL = process.env.ML_MODEL_API_URL;
+const POLLING_INTERVAL = parseInt(process.env.ML_MODEL_POLLING_INTERVAL) || 2000;
 
-// Map ML model confidence to risk level
+
+const activeAlertCache = new Map();
+
+// Helpers 
+
 const mapConfidenceToRiskLevel = (confidence) => {
-  if (confidence >= 99.5) return 'critical';
-  if (confidence >= 95) return 'high';
-  if (confidence >= 85) return 'moderate';
+  if (confidence >= 90) return 'critical';
+  if (confidence >= 85) return 'high';
+  if (confidence >= 50) return 'moderate';
   return 'low';
 };
 
-let cachedZones = [];
+// Simple quadrant mapping — replace with real GeoJSON lookup if needed
+const findZoneForCoordinates = (zones, x, z) => {
+  if (x < -0.2 && z < -0.1) return zones.find(z => z.zoneName.includes('Zone B'));
+  if (x < 0    && z >= -0.1) return zones.find(z => z.zoneName.includes('Zone A'));
+  if (x >= 0   && z < 0)     return zones.find(z => z.zoneName.includes('Zone C'));
+  return zones.find(z => z.zoneName.includes('Zone D'));
+};
 
-// Map ML location to existing zone (simple proximity matching)
-const findNearestZone = async (location_x, location_z) => {
 
-  // For now, we'll use a simple mapping based on coordinates
-  // In production, you'd want proper geospatial queries
-  
-  const zones = await Zone.find();
-  cachedZones = zones;
-  
-  if (!zones.length) {
-    console.warn('No zones found in database');
+const processMLPrediction = async (prediction, zones) => {
+  const { status, confidence, location_x, location_z,
+          est_width, est_length, lidar_hits } = prediction;
+
+  // Only act on hazard predictions
+  if (status !== 'HAZARD') return null;
+
+  const zone = findZoneForCoordinates(zones, location_x, location_z) || zones[0];
+  if (!zone) {
+    console.warn('[ML] No zone matched for prediction — skipping');
     return null;
   }
 
-  // Simple heuristic: map to zones based on x/z coordinates
-  // You can adjust this logic based on your actual mine layout
-  if (location_x < -0.2 && location_z < -0.1) {
-    return zones.find(z => z.zoneName.includes('Zone B')) || zones[0];
-  } else if (location_x < 0 && location_z >= -0.1) {
-    return zones.find(z => z.zoneName.includes('Zone A')) || zones[0];
-  } else if (location_x >= 0 && location_z < 0) {
-    return zones.find(z => z.zoneName.includes('Zone C')) || zones[0];
+  const riskLevel = mapConfidenceToRiskLevel(confidence);
+
+  const riskAssessment = await RiskAssessment.create({
+    zoneId:             zone._id,
+    riskLevel,
+    confidenceScore:    confidence / 100,
+    contributingSensors: [],
+    modelVersion:       'ML-v1.0',
+    detectionDetails: {
+      lidarScore:    confidence / 100,
+      seismicScore:  0,
+      fusionWeights: { lidar: 1.0, seismic: 0 },
+      rawPredictions: { location_x, location_z, est_width, est_length, lidar_hits },
+    },
+  });
+
+
+  broadcastRiskUpdate({
+    _id:            zone._id,
+    zoneName:       zone.zoneName,
+    riskLevel,
+    confidenceScore: confidence / 100,
+  });
+
+
+  if (riskLevel === 'high' || riskLevel === 'critical') {
+    await maybeGenerateAlert(zone, riskAssessment, riskLevel, confidence);
   } else {
-    return zones.find(z => z.zoneName.includes('Zone D')) || zones[0];
+    // Risk dropped below alert threshold — clear the cache so a future
+    // escalation will correctly fire a fresh alert
+    if (activeAlertCache.has(String(zone._id))) {
+      console.log(`[ML] Zone ${zone.zoneName} risk dropped to ${riskLevel} — clearing alert cache`);
+      activeAlertCache.delete(String(zone._id));
+    }
   }
+
+  return riskAssessment;
 };
 
-// Process ML model prediction data
-const processMLPrediction = async (prediction) => {
-  try {
-    const {
-      timestamp,
-      status,
-      confidence,
-      location_x,
-      location_z,
-      est_width,
-      est_length,
-      lidar_hits,
-    } = prediction;
 
-    // Only process HAZARD status
-    if (status !== 'HAZARD') {
-      return null;
-    }
 
-    // Find the nearest zone
-    const zone = await findNearestZone(location_x, location_z);
-    if (!zone) {
-      console.warn('Could not map prediction to any zone');
-      return null;
-    }
+const maybeGenerateAlert = async (zone, riskAssessment, riskLevel, confidence) => {
+  const zoneKey  = String(zone._id);
+  const cached   = activeAlertCache.get(zoneKey);
 
-    const riskLevel = mapConfidenceToRiskLevel(confidence);
+  const isEscalation = cached && cached.riskLevel !== riskLevel && riskLevel === 'critical';
+  const isFirstAlert = !cached;
 
-    // Create risk assessment
-    const riskAssessment = await RiskAssessment.create({
-      zoneId: zone._id,
-      riskLevel,
-      confidenceScore: confidence / 100, // Convert percentage to 0-1
-      contributingSensors: [], 
-      modelVersion: 'ML-v1.0',
-      detectionDetails: {
-        lidarScore: confidence / 100,
-        seismicScore: 0, // Not available from this model
-        fusionWeights: { lidar: 1.0, seismic: 0 },
-        rawPredictions: {
-          location_x,
-          location_z,
-          est_width,
-          est_length,
-          lidar_hits,
-        },
-      },
-    });
-
-    // Broadcast risk update via WebSocket
-    broadcastRiskUpdate({
-      _id: zone._id,
-      zoneName: zone.zoneName,
-      riskLevel,
-      confidenceScore: confidence / 100,
-    });
-
-    // Generate alert if risk is high or critical
-    if (riskLevel === 'high' || riskLevel === 'critical') {
-      await generateAlert(zone, riskAssessment, riskLevel, confidence);
-    }
-
-    return riskAssessment;
-  } catch (error) {
-    console.error('Error processing ML prediction:', error);
-    return null;
+  if (!isFirstAlert && !isEscalation) {
+    // Same zone, same or lower severity — silently skip
+    return;
   }
+
+  if (isEscalation) {
+    console.log(`[ML] Zone ${zone.zoneName} escalated ${cached.riskLevel} → ${riskLevel} — generating new alert`);
+  }
+
+  await generateAlert(zone, riskAssessment, riskLevel, confidence);
 };
 
-// Generate alert from risk assessment
+// Alert creation 
+
 const generateAlert = async (zone, riskAssessment, riskLevel, confidence) => {
   try {
-    
     const targets = await User.findAll({
-      where: {  role: ['miner', 'planner', 'administrator'], active: true },
+      where:      { role: ['miner', 'planner', 'administrator'], active: true },
       attributes: ['id'],
     });
 
-   const targetUserIds = targets.map((u) => String(u.id));
-
-    if (targetUserIds.length === 0) {
-      console.warn('No active targets to alert');
+    const targetUserIds = targets.map(u => String(u.id));
+    if (!targetUserIds.length) {
+      console.warn('[ML] No active users to alert');
       return;
     }
 
-    const alertLevel = riskLevel === 'critical' ? 'critical' : 'danger';
-    
-    const alertMessage = 
-      riskLevel === 'critical'
-        ? `🚨 CRITICAL HAZARD detected in ${zone.zoneName}! Confidence: ${confidence.toFixed(2)}%. EVACUATE IMMEDIATELY and contact supervisor.`
-        : `⚠️ HIGH RISK detected in ${zone.zoneName}. Confidence: ${confidence.toFixed(2)}%. Exercise extreme caution and avoid the area.`;
+    const alertLevel   = riskLevel === 'critical' ? 'critical' : 'danger';
+    const alertMessage = riskLevel === 'critical'
+      ? `CRITICAL HAZARD detected in ${zone.zoneName}. Confidence: ${confidence.toFixed(1)}%. Evacuate immediately and contact your supervisor.`
+      : `High risk detected in ${zone.zoneName}. Confidence: ${confidence.toFixed(1)}%. Exercise extreme caution and avoid the area.`;
 
     const alert = await Alert.create({
       triggeredByAssessmentId: riskAssessment._id,
       alertLevel,
-      affectedZoneIds: [zone._id],
+      affectedZoneIds:  [zone._id],
       targetUserIds,
       alertMessage,
-      generatedAt: new Date(),
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
-      acknowledgments: [],
-      deliveryStatus: { websocket: [], email: [], failed: [] },
+      generatedAt:      new Date(),
+      expiresAt:        new Date(Date.now() + 24 * 60 * 60 * 1000),
+      acknowledgments:  [],
+      deliveryStatus:   { websocket: [], email: [], failed: [] },
     });
 
-    // Broadcast alert via WebSocket
     const delivered = broadcastAlert(alert.toObject());
     alert.deliveryStatus.websocket = delivered;
     await alert.save();
 
-    console.log(`✅ Alert generated for ${zone.zoneName} - ${riskLevel} risk`);
-  } catch (error) {
-    console.error('Error generating alert:', error);
+    // Cache so subsequent polls for this zone don't re-fire
+    activeAlertCache.set(String(zone._id), {
+      alertId:   String(alert._id),
+      riskLevel,
+      createdAt: Date.now(),
+    });
+
+    console.log(`[ML] Alert sent — ${zone.zoneName} (${riskLevel})`);
+  } catch (err) {
+    console.error('[ML] Failed to generate alert:', err.message);
   }
 };
 
-// Fetch predictions from ML model API
+
 const fetchMLPredictions = async () => {
   try {
-    console.log('📡 Fetching predictions from ML model...');
-    
-    const response = await axios.get(ML_API_URL, {
-      timeout: 10000, // 10 second timeout
-    });
-
+    const response = await axios.get(ML_API_URL, { timeout: 0 });
     const predictions = response.data;
 
     if (!Array.isArray(predictions)) {
-      console.error('ML API did not return an array');
+      console.error('[ML] API did not return an array');
       return;
     }
 
-    console.log(`📊 Received ${predictions.length} predictions from ML model`);
+    // Single DB call for zones — shared across all predictions this cycle
+    const zones = await Zone.find();
+    if (!zones.length) {
+      console.warn('[ML] No zones in database — skipping cycle');
+      return;
+    }
 
-    // Process each prediction
     let processed = 0;
     for (const prediction of predictions) {
-      const result = await processMLPrediction(prediction);
+      const result = await processMLPrediction(prediction, zones);
       if (result) processed++;
     }
 
-    console.log(`✅ Processed ${processed} hazard predictions`);
-  } catch (error) {
-    if (error.code === 'ECONNREFUSED') {
-      console.warn('⚠️  ML Model API not available at', ML_API_URL);
+    if (processed > 0) {
+      console.log(`[ML] Processed ${processed} hazard prediction(s)`);
+    }
+  } catch (err) {
+    if (err.code === 'ECONNREFUSED') {
+      console.warn(`[ML] Inference API unavailable at ${ML_API_URL}`);
     } else {
-      console.error('❌ Error fetching ML predictions:', error.message);
+      console.error('[ML] Fetch error:', err.message);
     }
   }
 };
 
-// Start periodic polling of ML model
+//Start polling
+
 const startMLPolling = () => {
-  const interval = parseInt(process.env.ML_MODEL_POLLING_INTERVAL) || 30000;
-  
-  console.log(`\n🤖 Starting ML Model polling every ${interval / 1000} seconds`);
-  console.log(`📍 ML Model API: ${ML_API_URL}\n`);
+  console.log(`[ML] Polling inference API every ${POLLING_INTERVAL / 1000}s`);
+  console.log(`[ML] Endpoint: ${ML_API_URL}`);
 
-  // Fetch immediately on start
   fetchMLPredictions();
-
-  // Then poll at regular intervals
-  setInterval(fetchMLPredictions, interval);
+  setInterval(fetchMLPredictions, POLLING_INTERVAL);
 };
 
 module.exports = {
   fetchMLPredictions,
   startMLPolling,
   processMLPrediction,
-  getZones: () => cachedZones,
 };

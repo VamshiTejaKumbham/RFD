@@ -1,14 +1,20 @@
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, Legend, ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
 } from 'recharts';
 import { useState, useEffect } from 'react';
 
 // Placeholder data — replace with API data in Phase 4
 const IncidentChart = () => {
-  const [data, setData]       = useState([]);
+  const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -33,24 +39,33 @@ const IncidentChart = () => {
     fetchStats();
   }, []);
 
-  if (loading) return <div className="flex items-center justify-center h-full text-sm text-gray-400">Loading chart…</div>;
-  if (error)   return <div className="flex items-center justify-center h-full text-sm text-red-400">Error: {error}</div>;
+  if (loading)
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-gray-400">
+        Loading chart…
+      </div>
+    );
+  if (error)
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-red-400">
+        Error: {error}
+      </div>
+    );
 
-
-return (
-  <ResponsiveContainer width="100%" height="100%">
-    <BarChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-      <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-      <YAxis tick={{ fontSize: 12 }} />
-      <Tooltip />
-      <Legend wrapperStyle={{ fontSize: 12 }} />
-      <Bar dataKey="rockfall" fill="#ef4444" radius={[4, 4, 0, 0]} />
-      <Bar dataKey="near_miss" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-      <Bar dataKey="false_alarm" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-    </BarChart>
-  </ResponsiveContainer>
-);
+  return (
+    <ResponsiveContainer width="100%" height="100%" aspect={3}>
+      <BarChart data={data} margin={{ top: 4, right: 10, left: -20, bottom: 5 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+        <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+        <YAxis tick={{ fontSize: 12 }} />
+        <Tooltip />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
+        <Bar dataKey="rockfall" fill="#ef4444" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="near_miss" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="false_alarm" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
 };
 
 export default IncidentChart;

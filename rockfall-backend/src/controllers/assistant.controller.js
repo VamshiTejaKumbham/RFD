@@ -1,5 +1,62 @@
 const AIConversation = require('../models/mongodb/AIConversation');
+const Zone = require('../models/mongodb/Zone');
+const RiskAssessment = require('../models/mongodb/RiskAssessment');
+const Alert = require('../models/mongodb/Alert');
 const { generateResponse, getQuickResponse } = require('../services/gemini.service');
+
+const buildRealtimeSafetyContext = async () => {
+  const zones = await Zone.find();
+  const enriched = await Promise.all(
+    zones.map(async (zone) => {
+      const latestRisk = await RiskAssessment.findOne({ zoneId: zone._id })
+        .sort({ createdAt: -1 })
+        .limit(1);
+
+      return {
+        zoneName: zone.zoneName,
+        riskLevel: latestRisk?.riskLevel || 'low',
+        confidenceScore: latestRisk?.confidenceScore || 0,
+      };
+    }),
+  );
+
+  const highRiskZones = enriched.filter((z) => z.riskLevel === 'high' || z.riskLevel === 'critical');
+  const moderateRiskZones = enriched.filter((z) => z.riskLevel === 'moderate');
+  const lowRiskZones = enriched.filter((z) => z.riskLevel === 'low');
+
+  const alertDocs = await Alert.find({ acknowledged: false })
+    .populate('affectedZoneIds', 'zoneName')
+    .sort({ generatedAt: -1 })
+    .limit(5);
+
+  const activeAlerts = alertDocs.map((alert) => ({
+    level: alert.alertLevel,
+    message: alert.alertMessage,
+    zones: alert.affectedZoneIds?.map((zone) => zone.zoneName).join(', ') || 'unknown',
+  }));
+
+  const summaryParts = [];
+  if (highRiskZones.length) {
+    summaryParts.push(
+      `High/Critical hazard in ${highRiskZones
+        .map((zone) => `${zone.zoneName} (${zone.riskLevel})`)
+        .join(', ')}`,
+    );
+  }
+  if (moderateRiskZones.length) {
+    summaryParts.push(`Moderate risk in ${moderateRiskZones.map((zone) => zone.zoneName).join(', ')}`);
+  }
+  if (lowRiskZones.length) {
+    summaryParts.push(`Safe/low-risk zones: ${lowRiskZones.map((zone) => zone.zoneName).join(', ')}`);
+  }
+
+  return {
+    summary: summaryParts.length > 0 ? summaryParts.join(' | ') : 'All monitored zones are currently low risk.',
+    highRiskZones: highRiskZones.map((zone) => zone.zoneName),
+    safeZones: lowRiskZones.map((zone) => zone.zoneName),
+    activeAlerts,
+  };
+};
 
 // AI Assistant chat endpoint
 exports.chat = async (req, res, next) => {
@@ -40,19 +97,29 @@ exports.chat = async (req, res, next) => {
     if (quickReply) {
       reply = quickReply;
     } else {
-      // Generate AI response using Gemini
+      // Generate AI response using Gemini with real-time zone hazard context
       const conversationHistory = conversation.messages.map((msg) => ({
         role: msg.role,
         content: msg.content,
       }));
 
-      // Add context for better responses
+      const safetyContext = await buildRealtimeSafetyContext();
+
       const context = {
         userRole: req.user.role,
         userName: req.user.fullName,
+        zoneSafetySummary: safetyContext.summary,
+        highRiskZones: safetyContext.highRiskZones,
+        safeZones: safetyContext.safeZones,
+        activeAlerts: safetyContext.activeAlerts,
       };
 
-      reply = await generateResponse(conversationHistory, context);
+      try {
+        reply = await generateResponse(conversationHistory, context);
+      } catch (error) {
+        console.warn('Gemini failed, using safety-summary fallback:', error.message);
+        reply = `Gemini is temporarily unavailable. Current hazard summary: ${safetyContext.summary}. Please avoid high-risk zones and contact your supervisor if you need help.`;
+      }
     }
 
     // Add assistant message
@@ -60,7 +127,7 @@ exports.chat = async (req, res, next) => {
       role: 'assistant',
       content: reply,
       contextData: {
-        model: quickReply ? 'quick_response' : 'gemini-2.5-flash',
+        model: quickReply ? 'quick_response' : 'gemini-fallback',
         timestamp: new Date(),
       },
     });

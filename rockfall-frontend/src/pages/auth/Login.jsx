@@ -12,14 +12,12 @@ const Login = () => {
   const [form, setForm] = useState({ username: '', password: '' });
   const [loading, setLoading] = useState(false);
 
-  const handleChange = (e) =>
-    setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     dispatch(loginStart());
     setLoading(true);
-
     try {
       const { data } = await api.post('/auth/login', form);
       dispatch(loginSuccess(data));
@@ -35,38 +33,156 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center">
-      <div className="bg-gray-900 p-8 rounded-2xl shadow-2xl w-full max-w-md">
-        <h1 className="text-yellow-400 text-2xl font-bold mb-1 text-center">
-          RFD
-        </h1>
-        <p className="text-gray-400 text-sm text-center mb-6">
-          AI-Powered Rockfall Detection System
-        </p>
+    <div
+      style={{
+        minHeight: '100vh',
+        background: 'var(--bg-deep)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Radial glow */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '30%',
+          left: '50%',
+          transform: 'translate(-50%,-50%)',
+          width: 600,
+          height: 400,
+          background: 'radial-gradient(ellipse, rgba(0,229,255,0.06) 0%, transparent 70%)',
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          bottom: '10%',
+          right: '10%',
+          width: 300,
+          height: 300,
+          background: 'radial-gradient(ellipse, rgba(255,140,0,0.05) 0%, transparent 70%)',
+          pointerEvents: 'none',
+        }}
+      />
 
-        {/* Test Credentials Helper */}
-        <div className="bg-gray-800 rounded-lg p-3 mb-5 text-xs text-gray-400 space-y-1">
-          <p className="text-gray-300 font-semibold mb-2">🔑 Test Credentials</p>
-          <p><span className="text-yellow-400">Miner:</span> miner1 / miner123</p>
-          <p><span className="text-blue-400">Planner:</span> planner1 / planner123</p>
-          <p><span className="text-green-400">Admin:</span> admin1 / admin123</p>
+      {/* Card */}
+      <div
+        className="panel"
+        style={{ width: '100%', maxWidth: 420, padding: '2.5rem 2rem', position: 'relative' }}
+      >
+        {/* Corner accents */}
+        {[
+          ['top:0;left:0', 'top', 'left'],
+          ['top:0;right:0', 'top', 'right'],
+          ['bottom:0;left:0', 'bottom', 'left'],
+          ['bottom:0;right:0', 'bottom', 'right'],
+        ].map(([pos, v, h]) => (
+          <div
+            key={pos}
+            style={{
+              position: 'absolute',
+              [v]: -1,
+              [h]: -1,
+              width: 16,
+              height: 16,
+              borderTop: v === 'top' ? '2px solid var(--cyan)' : 'none',
+              borderBottom: v === 'bottom' ? '2px solid var(--cyan)' : 'none',
+              borderLeft: h === 'left' ? '2px solid var(--cyan)' : 'none',
+              borderRight: h === 'right' ? '2px solid var(--cyan)' : 'none',
+            }}
+          />
+        ))}
+
+        {/* Header */}
+        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}>
+            <svg viewBox="0 0 44 44" fill="none" style={{ width: 44, height: 44 }}>
+              <polygon
+                points="22,2 40,12 40,32 22,42 4,32 4,12"
+                stroke="var(--cyan)"
+                strokeWidth="1.5"
+                fill="rgba(0,229,255,0.06)"
+              />
+              <polygon
+                points="22,10 33,16 33,28 22,34 11,28 11,16"
+                stroke="var(--cyan)"
+                strokeWidth="0.8"
+                fill="rgba(0,229,255,0.04)"
+                opacity="0.6"
+              />
+              <circle cx="22" cy="22" r="4" fill="var(--cyan)" opacity="0.9" />
+            </svg>
+          </div>
+          <h1
+            style={{
+              fontFamily: 'var(--font-head)',
+              fontWeight: 700,
+              fontSize: '1.6rem',
+              letterSpacing: '0.2em',
+              margin: 0,
+              color: 'var(--text-primary)',
+            }}
+          >
+            ROCK<span style={{ color: 'var(--cyan)' }}>GUARD</span>
+          </h1>
+          <p
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.65rem',
+              color: 'var(--text-muted)',
+              letterSpacing: '0.12em',
+              marginTop: '0.35rem',
+            }}
+          >
+            AI-POWERED ROCKFALL DETECTION SYSTEM
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {/* Credentials hint */}
+
+        <form
+          onSubmit={handleSubmit}
+          style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
+        >
           <div>
-            <label className="text-gray-300 text-sm mb-1 block">Username</label>
+            <label
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.65rem',
+                letterSpacing: '0.1em',
+                color: 'var(--text-muted)',
+                display: 'block',
+                marginBottom: '0.4rem',
+              }}
+            >
+              // USERNAME
+            </label>
             <input
               name="username"
               value={form.username}
               onChange={handleChange}
               required
               placeholder="Enter username"
-              className="w-full bg-gray-800 text-white px-4 py-2.5 rounded-lg
-                border border-gray-700 focus:outline-none focus:border-blue-500 text-sm"
+              className="cyber-input"
             />
           </div>
           <div>
-            <label className="text-gray-300 text-sm mb-1 block">Password</label>
+            <label
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.65rem',
+                letterSpacing: '0.1em',
+                color: 'var(--text-muted)',
+                display: 'block',
+                marginBottom: '0.4rem',
+              }}
+            >
+              // PASSWORD
+            </label>
             <input
               name="password"
               type="password"
@@ -74,16 +190,33 @@ const Login = () => {
               onChange={handleChange}
               required
               placeholder="Enter password"
-              className="w-full bg-gray-800 text-white px-4 py-2.5 rounded-lg
-                border border-gray-700 focus:outline-none focus:border-blue-500 text-sm"
+              className="cyber-input"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold
-              py-2.5 rounded-lg transition disabled:opacity-50 mt-2">
-            {loading ? 'Signing in...' : 'Sign In'}
+            className="btn-cyber"
+            style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem', fontSize: '0.85rem' }}
+          >
+            {loading ? (
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <span
+                  className="spin-slow"
+                  style={{
+                    width: 14,
+                    height: 14,
+                    border: '2px solid rgba(0,229,255,0.3)',
+                    borderTopColor: 'var(--cyan)',
+                    borderRadius: '50%',
+                    display: 'inline-block',
+                  }}
+                />
+                AUTHENTICATING...
+              </span>
+            ) : (
+              'INITIALIZE ACCESS'
+            )}
           </button>
         </form>
       </div>

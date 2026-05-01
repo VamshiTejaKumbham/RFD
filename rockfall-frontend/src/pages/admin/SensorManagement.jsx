@@ -1,25 +1,63 @@
 import { Cpu, CheckCircle, AlertCircle, Clock } from 'lucide-react';
 import { formatTimestamp } from '../../utils/riskHelpers';
 
-// Mock sensors — replace with API fetch in Phase 4
 const mockSensors = [
-  { _id: '1', sensorId: 'LDR-001', sensorType: 'lidar', status: 'active', lastCommunication: new Date().toISOString() },
-  { _id: '2', sensorId: 'LDR-002', sensorType: 'lidar', status: 'maintenance', lastCommunication: new Date(Date.now() - 36e5).toISOString() },
-  { _id: '3', sensorId: 'SES-001', sensorType: 'seismic', status: 'active', lastCommunication: new Date().toISOString() },
-  { _id: '4', sensorId: 'SES-002', sensorType: 'seismic', status: 'inactive', lastCommunication: new Date(Date.now() - 72e5).toISOString() },
-  { _id: '5', sensorId: 'SES-003', sensorType: 'seismic', status: 'active', lastCommunication: new Date().toISOString() },
+  {
+    _id: '1',
+    sensorId: 'LDR-001',
+    sensorType: 'lidar',
+    status: 'active',
+    lastCommunication: new Date().toISOString(),
+  },
+  {
+    _id: '2',
+    sensorId: 'LDR-002',
+    sensorType: 'lidar',
+    status: 'maintenance',
+    lastCommunication: new Date(Date.now() - 36e5).toISOString(),
+  },
+  {
+    _id: '3',
+    sensorId: 'SES-001',
+    sensorType: 'seismic',
+    status: 'active',
+    lastCommunication: new Date().toISOString(),
+  },
+  {
+    _id: '4',
+    sensorId: 'SES-002',
+    sensorType: 'seismic',
+    status: 'inactive',
+    lastCommunication: new Date(Date.now() - 72e5).toISOString(),
+  },
+  {
+    _id: '5',
+    sensorId: 'SES-003',
+    sensorType: 'seismic',
+    status: 'active',
+    lastCommunication: new Date().toISOString(),
+  },
 ];
 
-const statusIcon = {
-  active: <CheckCircle size={15} className="text-green-500" />,
-  maintenance: <Clock size={15} className="text-yellow-500" />,
-  inactive: <AlertCircle size={15} className="text-red-500" />,
-};
-
-const statusBadge = {
-  active: 'bg-green-100 text-green-700',
-  maintenance: 'bg-yellow-100 text-yellow-700',
-  inactive: 'bg-red-100 text-red-700',
+const statusStyle = {
+  active: {
+    color: 'var(--green)',
+    bg: 'rgba(0,255,136,0.1)',
+    border: 'rgba(0,255,136,0.25)',
+    icon: CheckCircle,
+  },
+  maintenance: {
+    color: '#ffc800',
+    bg: 'rgba(255,200,0,0.1)',
+    border: 'rgba(255,200,0,0.25)',
+    icon: Clock,
+  },
+  inactive: {
+    color: 'var(--red)',
+    bg: 'rgba(255,26,75,0.1)',
+    border: 'rgba(255,26,75,0.25)',
+    icon: AlertCircle,
+  },
 };
 
 const SensorManagement = () => {
@@ -28,67 +66,161 @@ const SensorManagement = () => {
   const inactive = mockSensors.filter((s) => s.status === 'inactive').length;
 
   return (
-    <div className="p-6 flex flex-col gap-6">
-      <div className="flex items-center gap-2">
-        <Cpu size={22} className="text-blue-600" />
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1.25rem',
+        paddingTop: '0.5rem',
+        paddingBottom: '2rem',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 8,
+            background: 'rgba(0,229,255,0.1)',
+            border: '1px solid var(--cyan-border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Cpu size={16} style={{ color: 'var(--cyan)' }} />
+        </div>
         <div>
-          <h1 className="text-xl font-bold text-gray-800">Sensor Management</h1>
-          <p className="text-gray-500 text-sm">Monitor and configure LiDAR and seismic sensors.</p>
+          <h1 className="cyber-title" style={{ fontSize: '1.3rem', margin: 0 }}>
+            SENSOR MANAGEMENT
+          </h1>
+          <p
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.65rem',
+              color: 'var(--text-muted)',
+              margin: 0,
+            }}
+          >
+            MONITOR AND CONFIGURE LIDAR & SEISMIC SENSORS
+          </p>
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-3 gap-4">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '0.75rem' }}>
         {[
-          { label: 'Active', value: active, color: 'bg-green-500' },
-          { label: 'Maintenance', value: maintenance, color: 'bg-yellow-500' },
-          { label: 'Inactive', value: inactive, color: 'bg-red-500' },
-        ].map(({ label, value, color }) => (
-          <div key={label} className="bg-white rounded-xl p-4 shadow-sm border flex items-center gap-3">
-            <div className={`w-3 h-3 rounded-full ${color}`} />
+          ['ACTIVE', active, 'var(--green)'],
+          ['MAINTENANCE', maintenance, '#ffc800'],
+          ['INACTIVE', inactive, 'var(--red)'],
+        ].map(([label, value, color]) => (
+          <div
+            key={label}
+            className="panel"
+            style={{
+              padding: '1rem 1.1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.75rem',
+            }}
+          >
+            <div
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: '50%',
+                background: color,
+                boxShadow: `0 0 8px ${color}`,
+              }}
+            />
             <div>
-              <p className="text-xs text-gray-500 font-semibold uppercase">{label}</p>
-              <p className="text-2xl font-bold text-gray-800">{value}</p>
+              <p className="cyber-label">{label}</p>
+              <p
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '1.5rem',
+                  color,
+                  lineHeight: 1.1,
+                  marginTop: '0.15rem',
+                }}
+              >
+                {value}
+              </p>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Sensor Table */}
-      <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
-              <tr>
-                <th className="px-4 py-3 text-left">Sensor ID</th>
-                <th className="px-4 py-3 text-left">Type</th>
-                <th className="px-4 py-3 text-left">Status</th>
-                <th className="px-4 py-3 text-left">Last Communication</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {mockSensors.map((s) => (
-                <tr key={s._id} className="hover:bg-gray-50 transition">
-                  <td className="px-4 py-3 font-medium text-gray-800">{s.sensorId}</td>
-                  <td className="px-4 py-3 text-gray-500 capitalize">{s.sensorType}</td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-1 
-                      rounded-full font-semibold capitalize ${statusBadge[s.status]}`}>
-                      {statusIcon[s.status]}
-                      {s.status}
+      <div className="panel" style={{ overflow: 'hidden' }}>
+        <table className="cyber-table">
+          <thead>
+            <tr>
+              <th>Sensor ID</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>Last Communication</th>
+            </tr>
+          </thead>
+          <tbody>
+            {mockSensors.map((s) => {
+              const st = statusStyle[s.status];
+              const Icon = st.icon;
+              return (
+                <tr key={s._id}>
+                  <td
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      color: 'var(--cyan)',
+                      fontSize: '0.82rem',
+                    }}
+                  >
+                    {s.sensorId}
+                  </td>
+                  <td
+                    style={{
+                      color: 'var(--text-secondary)',
+                      textTransform: 'uppercase',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.72rem',
+                    }}
+                  >
+                    {s.sensorType}
+                  </td>
+                  <td>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.65rem',
+                        letterSpacing: '0.06em',
+                        color: st.color,
+                        background: st.bg,
+                        border: `1px solid ${st.border}`,
+                        borderRadius: 4,
+                        padding: '0.2rem 0.6rem',
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      <Icon size={11} /> {s.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-gray-500">
+                  <td
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.72rem',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
                     {formatTimestamp(s.lastCommunication)}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </div>
   );
 };
-
 export default SensorManagement;

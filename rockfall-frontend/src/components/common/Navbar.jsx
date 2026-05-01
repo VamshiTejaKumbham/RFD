@@ -1,107 +1,213 @@
-import { useDispatch } from "react-redux";
-import { logout } from "../../redux/slices/authSlice";
-import { useSelector } from "react-redux";
-import useAuth from "../../hooks/useAuth";
-import NotificationPanel from "./NotificationPanel";
-import { linksByRole, profilePath } from "./Sidebar"; // reuse existing config
-import { NavLink } from 'react-router-dom';
-import { useNavigate } from 'react-router-dom';
-
-
-const AnimatedNavLink = ({ to, label, Icon }) => {
-  return (
-    <NavLink
-      to={to}
-      className={({ isActive }) =>
-        `group relative flex inline-flex h-5 items-center gap-2 overflow-hidden text-sm transition ${
-          isActive ? 'text-white' : 'text-white'
-        }`
-      }
-    >
-      <Icon size={16} className="shrink-0" />
-
-      {/* Text slide animation */}
-      <div className="relative h-5 overflow-hidden">
-        <div className="duration-400 flex flex-col transition-transform ease-out group-hover:-translate-y-1/2">
-          <span className="flex h-5 items-center leading-none">
-            {label}</span>
-          <span className="flex h-5 items-center leading-none text-white">{label}</span>
-        </div>
-      </div>
-
-      {/* <span className="transition-transform duration-300 group-hover:-translate-y-full">{label}</span>
-      <span>{label}</span> */}
-    </NavLink>
-  );
-};
-
+import { useDispatch } from 'react-redux';
+import { logout } from '../../redux/slices/authSlice';
+import { useSelector } from 'react-redux';
+import useAuth from '../../hooks/useAuth';
+import NotificationPanel from './NotificationPanel';
+import { linksByRole, profilePath } from './Sidebar';
+import { NavLink, useNavigate } from 'react-router-dom';
 
 const Navbar = () => {
-const navigate = useNavigate();
-
+  const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user, role } = useAuth();
   const connected = useSelector((state) => state.socket.connected);
-
-   const links = linksByRole[role] || [];
-
-  
+  const links = linksByRole[role] || [];
 
   return (
-    <header className="fixed left-1/2 top-6 z-50 w-[calc(100%-2rem)] max-w-6xl -translate-x-1/2">
+    <header
+      style={{
+        position: 'fixed',
+        top: '1rem',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        width: 'calc(100% - 2rem)',
+        maxWidth: '1400px',
+        zIndex: 50,
+      }}
+    >
       <nav
-        style={{ backgroundColor: 'rgba(183, 96, 35, 0.6)' }}
-        className="flex items-center justify-between rounded-full border border-white/10 px-6 py-3 shadow-[0_10px_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          background: 'rgba(7,15,31,0.92)',
+          border: '1px solid var(--cyan-border)',
+          borderRadius: '12px',
+          padding: '0.65rem 1.5rem',
+          backdropFilter: 'blur(20px)',
+          boxShadow: '0 0 40px rgba(0,229,255,0.08), 0 8px 32px rgba(0,0,0,0.5)',
+        }}
       >
-        <div className="flex items-center gap-3">
-          {/* Logo */}
-          <div className="relative h-5 w-5">
-            <span className="absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-gray-300" />
-            <span className="absolute left-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-gray-300" />
-            <span className="absolute right-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-gray-300" />
-            <span className="absolute bottom-0 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-gray-300" />
+        {/* Logo */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ position: 'relative', width: 28, height: 28 }}>
+            <svg
+              viewBox="0 0 28 28"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              style={{ width: '100%', height: '100%' }}
+            >
+              <polygon
+                points="14,2 26,8 26,20 14,26 2,20 2,8"
+                stroke="var(--cyan)"
+                strokeWidth="1.5"
+                fill="rgba(0,229,255,0.06)"
+              />
+              <polygon
+                points="14,7 21,11 21,19 14,23 7,19 7,11"
+                stroke="var(--cyan)"
+                strokeWidth="0.8"
+                fill="rgba(0,229,255,0.04)"
+                opacity="0.6"
+              />
+              <circle cx="14" cy="14" r="2.5" fill="var(--cyan)" opacity="0.9" />
+            </svg>
           </div>
-
-          <span className="text-lg font-semibold tracking-wide text-white">RFD</span>
-
-          {/* Status */}
-          <span
-            className={`ml-2 rounded-full px-2 py-0.5 text-xs ${
-              connected ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
-            }`}
+          <div>
+            <span
+              style={{
+                fontFamily: 'var(--font-head)',
+                fontWeight: 700,
+                fontSize: '1.1rem',
+                letterSpacing: '0.15em',
+                color: 'var(--text-primary)',
+              }}
+            >
+              ROCK<span style={{ color: 'var(--cyan)' }}>GUARD</span>
+            </span>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              background: connected ? 'rgba(0,255,136,0.08)' : 'rgba(255,26,75,0.08)',
+              border: `1px solid ${connected ? 'rgba(0,255,136,0.25)' : 'rgba(255,26,75,0.25)'}`,
+              borderRadius: 4,
+              padding: '0.15rem 0.55rem',
+              marginLeft: '0.25rem',
+            }}
           >
-            {connected ? 'Live' : 'Offline'}
-          </span>
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: connected ? 'var(--green)' : 'var(--red)',
+                boxShadow: connected ? '0 0 6px var(--green)' : '0 0 6px var(--red)',
+              }}
+              className={connected ? 'pulse-green' : 'pulse-red'}
+            />
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.65rem',
+                color: connected ? 'var(--green)' : 'var(--red)',
+                letterSpacing: '0.08em',
+              }}
+            >
+              {connected ? 'LIVE' : 'OFFLINE'}
+            </span>
+          </div>
         </div>
 
-        <div className="hidden items-center gap-6 space-x-6 sm:flex">
+        {/* Nav Links */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
           {links.map(({ to, label, icon: Icon }) => (
-            <AnimatedNavLink key={to} to={to} label={label} Icon={Icon} />
+            <NavLink
+              key={to}
+              to={to}
+              style={({ isActive }) => ({
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.4rem 0.85rem',
+                borderRadius: 6,
+                fontFamily: 'var(--font-head)',
+                fontWeight: 600,
+                fontSize: '0.82rem',
+                letterSpacing: '0.06em',
+                textDecoration: 'none',
+                color: isActive ? 'var(--cyan)' : 'var(--text-secondary)',
+                background: isActive ? 'rgba(0,229,255,0.08)' : 'transparent',
+                border: `1px solid ${isActive ? 'var(--cyan-border)' : 'transparent'}`,
+                transition: 'all 0.2s',
+              })}
+            >
+              <Icon size={14} />
+              {label}
+            </NavLink>
           ))}
         </div>
 
-        <div className="flex items-center gap-5">
-          {/* Notification Panel */}
+        {/* Right */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <NotificationPanel />
-
           <div
             onClick={() => navigate(profilePath[role])}
-            className="hidden cursor-pointer items-center gap-2 rounded-full px-2 py-2 transition hover:bg-white/10 sm:flex"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              cursor: 'pointer',
+              padding: '0.3rem 0.6rem',
+              borderRadius: 8,
+              transition: 'background 0.2s',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(0,229,255,0.06)')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#5e2903] text-sm font-bold text-white">
+            <div
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, rgba(0,229,255,0.2), rgba(0,229,255,0.05))',
+                border: '1px solid var(--cyan-border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'var(--font-head)',
+                fontWeight: 700,
+                fontSize: '0.8rem',
+                color: 'var(--cyan)',
+              }}
+            >
               {user?.fullName?.[0] || 'U'}
             </div>
-            <div className="text-sm leading-tight">
-              <p className="font-medium text-white">{user?.fullName}</p>
-              <p className="text-xs capitalize text-white">{user?.role}</p>
+            <div>
+              <p
+                style={{
+                  fontFamily: 'var(--font-head)',
+                  fontWeight: 600,
+                  fontSize: '0.8rem',
+                  color: 'var(--text-primary)',
+                  margin: 0,
+                  lineHeight: 1.2,
+                }}
+              >
+                {user?.fullName}
+              </p>
+              <p
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.6rem',
+                  color: 'var(--text-muted)',
+                  margin: 0,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {user?.role}
+              </p>
             </div>
           </div>
-
           <button
             onClick={() => dispatch(logout())}
-            className="rounded-full border border-[#ab0a0a]/10 bg-white/5 px-3 py-1.5 text-sm text-white transition hover:border-[#ab0a0a]/50 hover:bg-[#ab0a0a]/10 hover:text-white"
+            className="btn-cyber btn-danger"
+            style={{ padding: '0.35rem 0.85rem', fontSize: '0.72rem' }}
           >
-            Logout
+            LOGOUT
           </button>
         </div>
       </nav>

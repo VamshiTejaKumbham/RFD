@@ -2,8 +2,15 @@ import { NavLink } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
 import { ROLES } from '../../constants';
 import {
-  LayoutDashboard, Bell, Map, FileText,
-  Users, Settings, Activity, Cpu, ClipboardList
+  LayoutDashboard,
+  Bell,
+  Map,
+  FileText,
+  Users,
+  Settings,
+  Activity,
+  Cpu,
+  ClipboardList,
 } from 'lucide-react';
 
 const minerLinks = [
@@ -40,23 +47,22 @@ export const profilePath = {
   [ROLES.ADMIN]: '/admin/settings',
 };
 
-
 const Sidebar = () => {
   const { role } = useAuth();
   const links = linksByRole[role] || [];
 
   return (
-    <aside className="bg-gray-800 text-white w-56 min-h-screen flex flex-col py-6 px-3">
+    <aside className="flex min-h-screen w-56 flex-col bg-gray-800 px-3 py-6 text-white">
       {links.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}
           className={({ isActive }) =>
-            `flex items-center gap-3 px-4 py-2.5 rounded-lg mb-1 text-sm transition
-            ${isActive
-              ? 'bg-blue-600 text-white font-semibold'
-              : 'text-gray-300 hover:bg-gray-700'}`
-          }>
+            `mb-1 flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm transition ${
+              isActive ? 'bg-blue-600 font-semibold text-white' : 'text-gray-300 hover:bg-gray-700'
+            }`
+          }
+        >
           <Icon size={17} />
           {label}
         </NavLink>

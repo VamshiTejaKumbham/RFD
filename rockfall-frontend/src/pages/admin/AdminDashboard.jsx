@@ -1,61 +1,155 @@
+import { useState, useEffect } from 'react';
 import { Activity, Users, Cpu, AlertTriangle } from 'lucide-react';
 import RiskTrendChart from '../../components/charts/RiskTrendChart';
 import IncidentChart from '../../components/charts/IncidentChart';
+import api from '../../api/axios';
+import toast from 'react-hot-toast';
 
-const StatCard = ({ icon: Icon, label, value, sub, color }) => (
-  <div className="bg-white rounded-xl p-4 shadow-sm border flex items-center gap-4">
-    <div className={`p-3 rounded-lg ${color}`}>
-      <Icon size={20} className="text-white" />
+const StatCard = ({ icon: Icon, label, value, accentColor = 'var(--cyan)' }) => (
+  <div
+    className="panel"
+    style={{ padding: '1.1rem 1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}
+  >
+    <div
+      style={{
+        width: 40,
+        height: 40,
+        borderRadius: 8,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: `${accentColor}18`,
+        border: `1px solid ${accentColor}40`,
+      }}
+    >
+      <Icon size={18} style={{ color: accentColor }} />
     </div>
     <div>
-      <p className="text-xs text-gray-500 uppercase font-semibold">{label}</p>
-      <p className="text-2xl font-bold text-gray-800">{value}</p>
-      {sub && <p className="text-xs text-gray-400 mt-0.5">{sub}</p>}
+      <p className="cyber-label">{label}</p>
+      <p
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: '1.5rem',
+          color: accentColor,
+          lineHeight: 1.1,
+          marginTop: '0.2rem',
+        }}
+      >
+        {value}
+      </p>
     </div>
   </div>
 );
 
-// Mock system stats — replace with API in Phase 4
-const stats = {
-  totalUsers: 48,
-  activeSensors: 32,
-  totalSensors: 35,
-  unresolvedAlerts: 7,
-  systemUptime: '99.8%',
+const AdminDashboard = () => {
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    activeSensors: 0,
+    totalSensors: 0,
+    unresolvedAlerts: 0,
+    systemUptime: '99.8%',
+  });
+  const [loading, setLoading] = useState(true);
+
+  const fetchStats = async () => {
+    try {
+      const [usersRes, sensorsRes, alertsRes] = await Promise.all([
+        api.get('/users'),
+        api.get('/sensors'),
+        api.get('/alerts'),
+      ]);
+
+      const users = usersRes.data.users || [];
+      const sensors = sensorsRes.data.sensors || [];
+      const alerts = alertsRes.data.alerts || [];
+
+      setStats({
+        totalUsers: users.length,
+        activeSensors: sensors.filter(s => s.status === 'active').length,
+        totalSensors: sensors.length,
+        unresolvedAlerts: alerts.filter(a => a.acknowledgments.length === 0).length,
+        systemUptime: '99.8%', 
+      });
+    } catch (error) {
+      toast.error('Failed to fetch dashboard stats.');
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStats();
+  }, []);
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1.25rem',
+        paddingTop: '0.5rem',
+        paddingBottom: '2rem',
+      }}
+    >
+      <div>
+        <h1 className="cyber-title" style={{ fontSize: '1.4rem', marginBottom: '0.2rem' }}>
+          ADMIN DASHBOARD
+        </h1>
+        <p
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.68rem',
+            color: 'var(--text-muted)',
+            letterSpacing: '0.06em',
+          }}
+        >
+          SYSTEM OVERVIEW — REAL-TIME PERFORMANCE METRICS
+        </p>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '0.75rem' }}>
+        <StatCard
+          icon={Users}
+          label="Total Users"
+          value={loading ? '...' : stats.totalUsers}
+          accentColor="var(--cyan)"
+        />
+        <StatCard
+          icon={Cpu}
+          label="Active Sensors"
+          value={loading ? '...' : `${stats.activeSensors}/${stats.totalSensors}`}
+          accentColor="var(--green)"
+        />
+        <StatCard
+          icon={AlertTriangle}
+          label="Unresolved Alerts"
+          value={loading ? '...' : stats.unresolvedAlerts}
+          accentColor="var(--red)"
+        />
+        <StatCard
+          icon={Activity}
+          label="System Uptime"
+          value={stats.systemUptime}
+          accentColor="var(--amber)"
+        />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+        <div className="panel" style={{ padding: '1.25rem', height: 280 }}>
+          <p className="cyber-label" style={{ marginBottom: '1rem' }}>
+            RISK TREND — LAST 7 DAYS
+          </p>
+          <RiskTrendChart />
+        </div>
+        <div className="panel" style={{ padding: '1.25rem', height: 280 }}>
+          <p className="cyber-label" style={{ marginBottom: '1rem' }}>
+            INCIDENT HISTORY
+          </p>
+          <IncidentChart />
+        </div>
+      </div>
+    </div>
+  );
 };
-
-const AdminDashboard = () => (
-  <div className="p-6 flex flex-col gap-6">
-    <div>
-      <h1 className="text-xl font-bold text-gray-800">Admin Dashboard</h1>
-      <p className="text-gray-500 text-sm">System overview and performance metrics.</p>
-    </div>
-
-    {/* Stat Cards */}
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-      <StatCard icon={Users} label="Total Users" value={stats.totalUsers}
-        sub="Across all roles" color="bg-blue-500" />
-      <StatCard icon={Cpu} label="Active Sensors"
-        value={`${stats.activeSensors}/${stats.totalSensors}`}
-        sub="LiDAR & Seismic" color="bg-green-500" />
-      <StatCard icon={AlertTriangle} label="Unresolved Alerts"
-        value={stats.unresolvedAlerts} sub="Requires attention" color="bg-red-500" />
-      <StatCard icon={Activity} label="System Uptime"
-        value={stats.systemUptime} sub="Last 30 days" color="bg-purple-500" />
-    </div>
-
-    {/* Charts */}
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-      <div className="bg-white rounded-xl shadow-sm border p-4 h-72">
-        <p className="text-sm font-semibold text-gray-700 mb-3">Risk Trend (Last 7 Days)</p>
-        <RiskTrendChart />
-      </div>
-      <div className="bg-white rounded-xl shadow-sm border p-4 h-72">
-        <p className="text-sm font-semibold text-gray-700 mb-3">Incident History</p>
-        <IncidentChart />
-      </div>
-    </div>
-  </div>
-);
-
 export default AdminDashboard;

@@ -1,4 +1,5 @@
 const User = require('../models/sql/User');
+const UserSession = require('../models/sql/UserSession');
 
 // Get all users (admin only)
 exports.getAllUsers = async (req, res, next) => {
@@ -72,7 +73,22 @@ exports.updateUser = async (req, res, next) => {
   }
 };
 
-// Delete user (soft delete - set active to false)
+// Get assignable users for work assignment dropdown
+exports.getAssignableUsers = async (req, res, next) => {
+  try {
+    const users = await User.findAll({
+      where: { active: true, role: 'miner' },
+      attributes: ['id', 'username', 'fullName', 'role'],
+      order: [['fullName', 'ASC']],
+    });
+
+    res.json({ users });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Delete user (hard delete)
 exports.deleteUser = async (req, res, next) => {
   try {
     const user = await User.findByPk(req.params.id);
@@ -80,10 +96,15 @@ exports.deleteUser = async (req, res, next) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    user.active = false;
-    await user.save();
+    // Delete associated user sessions first
+    await UserSession.destroy({
+      where: { userId: req.params.id },
+    });
 
-    res.json({ message: 'User deactivated' });
+    // Then delete the user
+    await user.destroy();
+
+    res.json({ message: 'User deleted' });
   } catch (error) {
     next(error);
   }

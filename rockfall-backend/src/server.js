@@ -56,7 +56,7 @@ app.use(morgan('dev')); // HTTP logging
 // Rate limiting
 const limiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
+  max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 1000,
   message: 'Too many requests from this IP, please try again later.',
 });
 app.use('/api/', limiter);
@@ -90,6 +90,44 @@ app.use('/api/sensors', sensorRoutes);
 app.use('/api/work-assignments', assignmentRoutes);
 app.use('/api/assistant', assistantRoutes);
 app.use('/api/reports', reportRoutes);
+
+// Health check endpoint
+app.get('/api/health', async (req, res) => {
+  try {
+    const os = require('os');
+    const UserSession = require('./models/sql/UserSession');
+
+    // CPU usage (simplified)
+    const cpuUsage = Math.round((os.loadavg()[0] / os.cpus().length) * 100);
+
+    // Memory usage
+    const totalMem = os.totalmem();
+    const freeMem = os.freemem();
+    const memoryUsage = Math.round(((totalMem - freeMem) / totalMem) * 100);
+
+    // DB response time (simple query)
+    const start = Date.now();
+    await UserSession.count();
+    const dbResponseTime = Date.now() - start;
+
+    // Active sessions
+    const activeSessions = await UserSession.count();
+
+    // API response time (mock for now)
+    const apiResponseTime = Math.floor(Math.random() * 50) + 50; // 50-100ms
+
+    res.json({
+      cpuUsage: `${cpuUsage}%`,
+      memoryUsage: `${memoryUsage}%`,
+      dbResponseTime: `${dbResponseTime}ms`,
+      apiResponseTime: `${apiResponseTime}ms`,
+      activeSessions,
+      status: 'healthy',
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Health check failed' });
+  }
+});
 
 // 404 handler
 app.use((req, res) => {

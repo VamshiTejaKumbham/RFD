@@ -1,5 +1,37 @@
 const WorkAssignment = require('../models/mongodb/WorkAssignment');
 const Zone = require('../models/mongodb/Zone');
+const User = require('../models/sql/User');
+
+const attachAssignedUsers = async (assignment) => {
+  const assignmentObj = assignment.toObject ? assignment.toObject() : assignment;
+  const assignedUserIds = Array.isArray(assignmentObj.assignedUserIds)
+    ? assignmentObj.assignedUserIds.filter((id) => Number.isInteger(id))
+    : [];
+
+  if (assignedUserIds.length === 0) {
+    return { ...assignmentObj, assignedUsers: [] };
+  }
+
+  const users = await User.findAll({
+    where: { id: assignedUserIds },
+    attributes: ['id', 'fullName', 'username', 'role'],
+  });
+
+  const userMap = users.reduce((map, user) => {
+    map[user.id] = user;
+    return map;
+  }, {});
+
+  const assignedUsers = assignedUserIds.map((id) => {
+    return userMap[id] || { id, fullName: `User ${id}`, username: null, role: null };
+  });
+
+  return { ...assignmentObj, assignedUsers };
+};
+
+const attachAssignedUsersToList = async (assignments) => {
+  return Promise.all(assignments.map((assignment) => attachAssignedUsers(assignment)));
+};
 
 // Get all work assignments
 exports.getAllAssignments = async (req, res, next) => {
@@ -15,7 +47,8 @@ exports.getAllAssignments = async (req, res, next) => {
       .populate('zoneId', 'zoneName zoneType')
       .sort({ scheduledStart: -1 });
 
-    res.json({ assignments });
+    const assignmentsWithUsers = await attachAssignedUsersToList(assignments);
+    res.json({ assignments: assignmentsWithUsers });
   } catch (error) {
     next(error);
   }
@@ -30,7 +63,8 @@ exports.getMyAssignments = async (req, res, next) => {
       .populate('zoneId', 'zoneName zoneType')
       .sort({ scheduledStart: -1 });
 
-    res.json({ assignments });
+    const assignmentsWithUsers = await attachAssignedUsersToList(assignments);
+    res.json({ assignments: assignmentsWithUsers });
   } catch (error) {
     next(error);
   }
@@ -62,7 +96,8 @@ exports.createAssignment = async (req, res, next) => {
       requiredEquipment,
     });
 
-    res.status(201).json({ message: 'Assignment created', assignment });
+    const populated = await attachAssignedUsers(assignment);
+    res.status(201).json({ message: 'Assignment created', assignment: populated });
   } catch (error) {
     next(error);
   }
@@ -81,7 +116,8 @@ exports.updateAssignment = async (req, res, next) => {
       return res.status(404).json({ message: 'Assignment not found' });
     }
 
-    res.json({ message: 'Assignment updated', assignment });
+    const populated = await attachAssignedUsers(assignment);
+    res.json({ message: 'Assignment updated', assignment: populated });
   } catch (error) {
     next(error);
   }
